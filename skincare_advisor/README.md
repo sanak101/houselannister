@@ -1,16 +1,32 @@
-# ✨ Skincare Advisor
+# ✨ Skincare Advisor — Korean × Japanese
 
 A conversational, phone-call-style skincare guide. It chats with a person,
 asks their **age**, **skin type**, and **concerns**, then builds a realistic
-routine and explains *why* each step actually helps.
+routine using real **Korean (K-beauty)** and **Japanese (J-beauty)** products
+and explains *why* each step actually helps.
 
-## Run it
+## Two ways to use it
+
+**1. On your phone (web chat) — `index.html`**
+A messaging-style chat UI you can open in any browser. Tap through the
+questions and get a routine card with KR/JP product recommendations flagged
+by origin. Just open the file, or publish it as an Artifact.
+
+**2. In a terminal (Python CLI) — `skincare_advisor.py`**
 
 ```bash
 python3 skincare_advisor.py
 ```
 
 No dependencies — just Python 3.8+ and the standard library.
+
+## Products it suggests
+
+Real, well-known K-beauty and J-beauty products, mapped to concerns — e.g.
+COSRX Advanced Snail 96 Mucin Essence, Beauty of Joseon Relief Sun SPF50+,
+Rohto Melano CC Vitamin C Essence, Hada Labo Gokujyun Lotion, Anua Heartleaf
+Toner, SKIN1004 Centella Ampoule, Bioré UV Aqua Rich, and more. Edit the
+`CONCERNS` data in either file to change them.
 
 ## What it does
 

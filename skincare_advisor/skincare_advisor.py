@@ -46,11 +46,10 @@ CONCERNS: dict[str, Concern] = {
         key="acne",
         label="Acne / breakouts",
         steps=[
-            "Gentle non-stripping gel cleanser, morning and night",
-            "Salicylic acid (BHA) 2% a few nights a week to keep pores clear",
-            "Lightweight oil-free moisturizer (skipping it makes oil worse, not better)",
-            "Consider adapalene/benzoyl peroxide if things stay stubborn - "
-            "worth a quick chat with a pharmacist or derm",
+            "COSRX Salicylic Acid Daily Gentle Cleanser (KR) - BHA clears pores without stripping",
+            "COSRX Acne Pimple Master Patch (KR) - flatten a spot overnight",
+            "Rohto Melano CC Vitamin C Essence (JP) - fades post-acne marks",
+            "A lightweight oil-free moisturizer - skipping it makes oil worse, not better",
         ],
         why="Consistency is the whole game with acne - the actives need a few "
             "weeks to work, so starting a simple routine you'll actually stick "
@@ -60,10 +59,10 @@ CONCERNS: dict[str, Concern] = {
         key="aging",
         label="Fine lines / early aging",
         steps=[
-            "Broad-spectrum SPF 30+ every single morning (the #1 anti-aging step, full stop)",
-            "A retinoid at night, started slow (2x/week, build up)",
-            "Vitamin C serum in the morning for brightness and extra sun protection",
-            "A richer moisturizer to support the skin barrier",
+            "Beauty of Joseon Relief Sun SPF50+ (KR) every morning - the #1 anti-aging step",
+            "Beauty of Joseon Revive Eye Serum: Ginseng + Retinal (KR) at night, started slow",
+            "Rohto Melano CC Vitamin C Essence (JP) in the morning for brightness",
+            "Hada Labo Gokujyun Premium Hyaluronic Lotion (JP) to plump and hydrate",
         ],
         why="Sun exposure drives the large majority of visible skin aging, and "
             "it genuinely compounds day by day - so daily SPF is the one habit "
@@ -73,10 +72,10 @@ CONCERNS: dict[str, Concern] = {
         key="dryness",
         label="Dryness / flaking",
         steps=[
-            "Creamy, non-foaming cleanser (foaming ones can strip you further)",
-            "A humectant serum with hyaluronic acid or glycerin on damp skin",
-            "A moisturizer with ceramides to rebuild the barrier",
-            "SPF in the morning - sun damage worsens dryness",
+            "A creamy, non-foaming cleanser (foaming ones can strip you further)",
+            "Hada Labo Gokujyun Hyaluronic Lotion (JP) patted onto damp skin",
+            "COSRX Advanced Snail 96 Mucin Power Essence (KR) for lasting hydration",
+            "Illiyoon Ceramide Ato Concentrate Cream (KR) to rebuild the barrier",
         ],
         why="Dry skin is usually a barrier problem, and barriers repair steadily "
             "with the right moisture - most people feel a real difference within "
@@ -86,10 +85,10 @@ CONCERNS: dict[str, Concern] = {
         key="oily",
         label="Oiliness / large pores",
         steps=[
-            "Gentle gel or foaming cleanser twice daily",
-            "Niacinamide serum to help regulate oil and refine the look of pores",
-            "A light gel moisturizer - yes, oily skin still needs moisture",
-            "Oil-free SPF in the morning",
+            "A gentle gel cleanser twice daily",
+            "Anua Heartleaf 77 Soothing Toner (KR) to balance without stripping",
+            "COSRX Niacinamide 15 Serum (KR) to regulate oil and refine pores",
+            "Hada Labo Gokujyun Light Hyaluronic Lotion (JP) - oil-free hydration",
         ],
         why="Over-washing backfires by triggering more oil, so the win here is a "
             "balanced routine rather than aggressive scrubbing - niacinamide is a "
@@ -99,10 +98,10 @@ CONCERNS: dict[str, Concern] = {
         key="pigmentation",
         label="Dark spots / uneven tone",
         steps=[
-            "Vitamin C serum in the morning",
-            "Daily broad-spectrum SPF 30+ (spots darken with sun, guaranteed)",
-            "A gentle exfoliating acid (AHA) 1-2x/week",
-            "Niacinamide or azelaic acid to even tone over time",
+            "Rohto Melano CC Vitamin C Brightening Essence (JP) in the morning",
+            "Beauty of Joseon Glow Deep Serum: Rice + Alpha Arbutin (KR) to even tone",
+            "Beauty of Joseon Relief Sun SPF50+ (KR) daily - spots darken in the sun",
+            "A gentle exfoliating acid 1-2x/week to speed fading",
         ],
         why="Pigmentation fades slowly and only if you protect from the sun while "
             "you treat it - SPF isn't optional here, it's what makes everything "
@@ -112,10 +111,10 @@ CONCERNS: dict[str, Concern] = {
         key="sensitivity",
         label="Redness / sensitivity",
         steps=[
-            "Fragrance-free gentle cleanser",
-            "A simple ceramide moisturizer - keep the routine short",
-            "Mineral (zinc/titanium) SPF, which tends to be calmer on reactive skin",
-            "Patch-test any new active before using it on the whole face",
+            "A fragrance-free gentle cleanser",
+            "Round Lab 1025 Dokdo Toner (KR) - mild, hydrating, fragrance-light",
+            "SKIN1004 Madagascar Centella Ampoule (KR) to calm redness",
+            "Curel Intensive Moisture Cream (JP) - ceramide care for sensitive skin",
         ],
         why="With sensitive skin, less is genuinely more - a short, boring routine "
             "gives your barrier the calm it needs, and you can add actives one at a "
@@ -125,9 +124,9 @@ CONCERNS: dict[str, Concern] = {
         key="dullness",
         label="Dullness / lack of glow",
         steps=[
-            "Vitamin C serum in the morning for radiance",
-            "A gentle AHA exfoliant 1-2x/week to clear dead-skin buildup",
-            "Good hydration - a hyaluronic acid serum under moisturizer",
+            "Beauty of Joseon Glow Deep Serum: Rice + Alpha Arbutin (KR) for radiance",
+            "Kikumasamune Sake Skin Lotion (JP) - rice/sake ferment for a glassy glow",
+            "COSRX Advanced Snail 96 Mucin Power Essence (KR) to plump and add dew",
             "Daily SPF to keep the results you build",
         ],
         why="Dullness is usually buildup plus dehydration, both very fixable - "
