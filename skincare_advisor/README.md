@@ -1,0 +1,48 @@
+# ✨ Skincare Advisor
+
+A conversational, phone-call-style skincare guide. It chats with a person,
+asks their **age**, **skin type**, and **concerns**, then builds a realistic
+routine and explains *why* each step actually helps.
+
+## Run it
+
+```bash
+python3 skincare_advisor.py
+```
+
+No dependencies — just Python 3.8+ and the standard library.
+
+## What it does
+
+- Talks back and forth like a real advisor on a call (greeting, follow-up
+  questions, natural pacing).
+- Tailors advice to the person's **age** (e.g. keep it simple in your teens,
+  prevention in your 30s, barrier support later).
+- Maps **concerns** (acne, aging, dryness, oiliness, pigmentation,
+  sensitivity, dullness) to well-established ingredient and routine
+  recommendations.
+- Closes with a **persuasive but honest** nudge to actually start.
+
+## A note on persuasion
+
+The original ask was for an agent that pressures people into believing they're
+"at a loss" without a product. That's a manipulation pattern — manufacturing
+fear and insecurity — so this agent deliberately does **not** do that.
+
+Instead it's persuasive the honest way:
+
+- Explains **real benefits** and sets **realistic expectations**.
+- Uses urgency **only where it's genuinely true** (e.g. sun damage compounds
+  daily, so starting SPF now really does matter).
+- Motivates with a small, achievable first step rather than shame or fear.
+- Reminds the person that skincare isn't a verdict on their worth, and points
+  them to a dermatologist for anything medical.
+
+Honest confidence builds trust and converts better than pressure — same
+energy, better engine.
+
+## Extending it
+
+- Add or edit entries in the `CONCERNS` dict to change recommendations.
+- Tweak `age_note()` for age-band messaging.
+- `build_pitch()` is where the (honest) persuasive close lives.
