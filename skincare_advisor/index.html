@@ -253,10 +253,20 @@
     display: grid; place-items: center;
   }
   .prod-body { min-width: 0; flex: 1; }
+  .prod-col { flex-direction: column; align-items: stretch; gap: 5px; }
   .prod-role { font-size: 11px; letter-spacing: .5px; text-transform: uppercase; color: var(--ink-soft); font-weight: 600; }
-  .prod-name { font-size: 14.5px; font-weight: 600; margin: 1px 0 2px; line-height: 1.3; }
+  .prod-name { font-size: 15px; font-weight: 600; margin: 1px 0 2px; line-height: 1.35; }
   .prod-name .brand { color: var(--accent); }
   .prod-note { font-size: 13px; color: var(--ink-soft); line-height: 1.4; }
+  .prod-benefit, .prod-why { font-size: 13px; line-height: 1.45; }
+  .prod-benefit { color: var(--ink); }
+  .prod-why { color: var(--ink-soft); }
+  .prod-benefit .lbl, .prod-why .lbl {
+    display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .5px;
+    text-transform: uppercase; color: var(--accent); margin-right: 5px;
+    padding: 1px 6px; border-radius: 6px; background: var(--accent-soft);
+    vertical-align: middle;
+  }
   .flag {
     display: inline-block; font-size: 10.5px; font-weight: 700;
     padding: 1px 7px; border-radius: 20px; margin-left: 6px;
@@ -735,7 +745,7 @@ async function handle(text) {
     }
     if (found.length) {
       renderConcernChips();
-      await botSay(`Added <b>${found.map(k => CONCERNS[k].label).join(", ")}</b>. Anything else? Say “that’s all” or tap <b>Build my routine</b>. 💚`);
+      await botSay(`Added <b>${found.map(k => CONCERNS[k].label).join(", ")}</b>. Anything else? Say “that’s all” or tap <b>Show my products</b>. 💚`);
     } else if (isBuildTrigger(text)) {
       await deliver();
     } else {
@@ -750,12 +760,12 @@ async function handle(text) {
     // Routine length
     if (/\b(minimal|simpler|simplify|fewer|less|shorter|too many|too much|barebones|bare minimum)\b/.test(t)) {
       routineMode = "minimal"; refreshCard();
-      await botSay("Trimmed to the essentials — cleanse, one treatment, moisturise, and SPF. Minimal but effective. 🌿");
+      await botSay("Trimmed to just the essentials — cleanser, your treatment, moisturiser and SPF. Fewer products, all the impact. 🌿");
       return followupDone();
     }
-    if (/\b(full|fuller|more steps|complete|detailed|longer|the works|10 step|ten step|layer|layering)\b/.test(t)) {
+    if (/\b(full|fuller|more|more steps|complete|detailed|longer|the works|10 step|ten step|layer|layering|options)\b/.test(t)) {
       routineMode = "full"; refreshCard();
-      await botSay("Switched to the fuller K-beauty layering — updated above. ✨");
+      await botSay("Added a few more options — a hydrating toner and an oil cleanse — updated above. ✨");
       return followupDone();
     }
     // Budget tier
@@ -789,7 +799,7 @@ async function handle(text) {
       profile.concerns.push(...found);
       selected = new Set(profile.concerns);
       refreshCard();
-      await botSay(`Added <b>${found.map(k => CONCERNS[k].label).join(", ")}</b> — updated your routine above. ${CONCERNS[found[0]].why}`);
+      await botSay(`Added <b>${found.map(k => CONCERNS[k].label).join(", ")}</b> — added a product for it above. ${CONCERNS[found[0]].why}`);
       return followupDone();
     }
     // Fallback
@@ -890,7 +900,7 @@ async function askSkin() {
 async function askConcerns() {
   stage = "concerns";
   selected = new Set();
-  await botSay("And what's actually bugging you right now? Tap all that apply (or just tell me), then hit <b>Build my routine</b>. 💚");
+  await botSay("And what's actually bugging you right now? Tap all that apply (or just tell me), then hit <b>Show my products</b>. 💚");
   renderConcernChips();
   setInput(true, "Say your concerns…");
 }
@@ -899,7 +909,7 @@ function renderConcernChips() {
   const list = Object.entries(CONCERNS).map(([k, c]) =>
     chip(c.label, (btn) => toggleConcern(k, btn), selected.has(k) ? 'selected' : '')
   );
-  list.push(chip(selected.size ? `Build my routine (${selected.size}) →` : "Build my routine →", () => deliver(), 'go'));
+  list.push(chip(selected.size ? `Show my products (${selected.size}) →` : "Show my products →", () => deliver(), 'go'));
   setChips(list);
 }
 function toggleConcern(k, btn) {
@@ -917,8 +927,8 @@ async function deliver(resumed) {
   setInput(false);
 
   await botSay(resumed
-    ? `Here's your saved routine, <b>${escapeHtml(profile.name)}</b>. 👇`
-    : `Perfect, <b>${escapeHtml(profile.name)}</b> — here's what I'd genuinely recommend. 👇`);
+    ? `Here's what I saved for you, <b>${escapeHtml(profile.name)}</b>. 👇`
+    : `Perfect, <b>${escapeHtml(profile.name)}</b> — here's exactly what to use, and why each one earns its place. 👇`);
   await botSay(ageNote(profile.age));
 
   for (const k of profile.concerns) {
@@ -927,20 +937,19 @@ async function deliver(resumed) {
 
   await botSay(buildRoutineCard(), { card: true });
 
-  const first = CONCERNS[profile.concerns[0]];
-  await botSay(`Kept it <b>minimal</b> on purpose — a few right products beat a shelf you won't keep up with. ${first.why} Start with <b>one</b> step tonight. Everything here is <b>Korean or Japanese</b> — that's all I recommend. 💪`);
+  await botSay(`No fluff — just the products that'll genuinely move the needle for your skin, each with what it does and why it matters. Everything's <b>Korean or Japanese</b>. Tap <b>Shop</b> on any of them. 💪`);
 
   await botSay("A gentle reminder — skincare helps, but it's <b>not a verdict on your worth</b>, and it's not magic. If anything's painful, spreading, or worrying you, please see a dermatologist. That's the real pro move. 🩺", { disclaimer: true });
 
   stage = "followup";
   followupChips();
-  await botSay("Want to tweak it? Tell me <b>another concern</b>, or <b>what you already use</b> and I'll work around it. You can also switch <b>Minimal/Full</b> or the budget up top. 🌿");
+  await botSay("Want to adjust the list? Tell me <b>another concern</b>, or <b>what you already use</b> and I'll swap things around. You can also switch <b>essentials/more</b> or the budget up top. 🌿");
   setInput(true, "Add a concern, or what you use…");
 }
 
 function followupChips() {
   setChips([
-    chip(routineMode === "minimal" ? "Show full routine" : "Make it minimal",
+    chip(routineMode === "minimal" ? "Show more options" : "Just essentials",
       () => { routineMode = routineMode === "minimal" ? "full" : "minimal"; refreshCard(); followupChips(); }, ''),
     chip("💾 Save", () => saveRoutine(false), 'ghost'),
     chip("📋 Copy", () => copyRoutine(), 'ghost'),
@@ -949,10 +958,10 @@ function followupChips() {
 }
 
 let currentTier = "balanced";
-let routineMode = "minimal";   // start minimal — essentials only
+let routineMode = "minimal";   // "minimal" = just the essentials, "full" = more options
 
-// Build the AM/PM product lists for the given price tier + length.
-function routineFor(tier, mode) {
+// The list of products to recommend (deduped), for a price tier + count.
+function productsFor(tier, mode) {
   const c = profile.concerns;
   const cleanse = pickByTier(POOL.cleanse, tier, c);
   const toner = pickByTier(POOL.toner, tier, c);
@@ -961,27 +970,37 @@ function routineFor(tier, mode) {
   const oil = pickByTier(POOL.oil, tier, c);
   const treats = pickTreatments(c, tier);
 
-  if (mode === "minimal") {
-    // Essentials only: cleanse, your targeted treatment(s), moisturise, SPF.
-    // No separate hydrating toner layer, no PM oil cleanse — that's Full.
-    const am = [cleanse, ...treats, moist, spf].filter(Boolean);
-    const pm = [cleanse, ...treats, moist].filter(Boolean);
-    return { am, pm };
-  }
-  // Full K-beauty layering: adds a hydrating toner/essence and a PM double cleanse.
-  const am = [cleanse, toner, ...treats, moist, spf].filter(Boolean);
-  const pm = [oil, cleanse, toner, ...treats, moist].filter(Boolean);
-  return { am, pm };
+  // Ordered by importance: cleanse, the targeted treatment(s), moisturise, SPF.
+  // "More options" adds a hydrating toner/essence and an oil cleanse.
+  const list = (mode === "full")
+    ? [cleanse, ...treats, toner, moist, oil, spf]
+    : [cleanse, ...treats, moist, spf];
+
+  const seen = new Set(), out = [];
+  list.filter(Boolean).forEach(p => { if (!seen.has(p.name)) { seen.add(p.name); out.push(p); } });
+  return out;
 }
 
-// The inner routine block only (re-rendered when a toggle changes).
+// Why each *kind* of product is worth using (the "why you need it").
+function purposeFor(p) {
+  const r = p.role.toLowerCase();
+  if (r.includes("sun")) return "The #1 cause of ageing, dark spots and dullness is UV — so daily SPF protects every other product's results. The one to never skip.";
+  if (r.includes("oil")) return "Dissolves sunscreen, makeup and grime water can't — the first half of the K/J double cleanse, so the rest reaches truly clean skin.";
+  if (r.includes("cleanser")) return "Clears oil, sweat and dead skin without stripping, so whatever you put on after can actually absorb and work.";
+  if (r.includes("toner") || r.includes("lotion") || r.includes("essence")) return "A hydration layer that plumps and calms skin — the heart of Korean & Japanese skincare, and what gives that dewy glow.";
+  if (r.includes("serum") || r.includes("ampoule") || r.includes("treatment") || r.includes("spot")) return "The active that actually treats your concern — the hardest-working product here, aimed straight at the problem.";
+  if (r.includes("moistur")) return "Seals in moisture and repairs your skin barrier, so skin stays soft, protected and less reactive.";
+  return "A supportive step that keeps your skin balanced and healthy.";
+}
+
+// Inner block (re-rendered when a toggle changes).
 function routineInner() {
-  const { am, pm } = routineFor(currentTier, routineMode);
+  const products = productsFor(currentTier, routineMode);
   const modeToggle = `
-    <div class="routine-cap">Routine length</div>
-    <div class="tier-toggle" role="group" aria-label="Routine length">
-      <button class="tier-btn mode-btn" data-mode="minimal" aria-pressed="${routineMode === 'minimal'}">Minimal</button>
-      <button class="tier-btn mode-btn" data-mode="full" aria-pressed="${routineMode === 'full'}">Full</button>
+    <div class="routine-cap">How much</div>
+    <div class="tier-toggle" role="group" aria-label="How many products">
+      <button class="tier-btn mode-btn" data-mode="minimal" aria-pressed="${routineMode === 'minimal'}">Just essentials</button>
+      <button class="tier-btn mode-btn" data-mode="full" aria-pressed="${routineMode === 'full'}">More options</button>
     </div>`;
   const tierToggle = `
     <div class="routine-cap">Budget level</div>
@@ -989,17 +1008,15 @@ function routineInner() {
       ${TIERS.map(t => `<button class="tier-btn" data-tier="${t}" aria-pressed="${t === currentTier}">${TIER_LABEL[t]} ${TIER_TAG[t]}</button>`).join('')}
     </div>`;
   return modeToggle + tierToggle +
-    `<div class="routine-label">☀️ Morning</div>` +
-    am.map((p, i) => prodRow(i + 1, p)).join('') +
-    `<div class="routine-label">🌙 Evening</div>` +
-    pm.map((p, i) => prodRow(i + 1, p)).join('');
+    `<div class="routine-label">✦ Use these</div>` +
+    products.map(p => productCard(p)).join('');
 }
 
 function buildRoutineCard() {
   return `
     <div class="card-head">
       <div class="card-eyebrow">🇰🇷 Korea × 🇯🇵 Japan · only</div>
-      <h3 class="card-title">Your dewy routine</h3>
+      <h3 class="card-title">What to use</h3>
     </div>
     <div class="routine-block" id="routine-block">${routineInner()}</div>`;
 }
@@ -1019,20 +1036,18 @@ thread.addEventListener('click', e => {
   refreshCard();
 });
 
-function prodRow(step, p) {
+function productCard(p) {
   const flag = p.origin === 'kr'
     ? `<span class="flag kr">🇰🇷 Korea</span>`
     : `<span class="flag jp">🇯🇵 Japan</span>`;
   return `
-    <div class="prod">
-      <div class="prod-step">${step}</div>
-      <div class="prod-body">
-        <div class="prod-role">${escapeHtml(p.role)}</div>
-        <div class="prod-name"><span class="brand">${escapeHtml(p.brand)}</span> ${escapeHtml(p.name)}${flag}${ownedMatch(p) ? '<span class="flag owned">✓ you have this</span>' : ''}<span class="price">${TIER_TAG[p.tier]}</span></div>
-        <div class="prod-note">${escapeHtml(p.note)}</div>
-        <div class="prod-foot">
-          <a class="shop" href="${shopUrl(p)}" target="_blank" rel="noopener noreferrer">Shop ↗</a>
-        </div>
+    <div class="prod prod-col">
+      <div class="prod-role">${escapeHtml(p.role)}</div>
+      <div class="prod-name"><span class="brand">${escapeHtml(p.brand)}</span> ${escapeHtml(p.name)}${flag}${ownedMatch(p) ? '<span class="flag owned">✓ you have this</span>' : ''}<span class="price">${TIER_TAG[p.tier]}</span></div>
+      <div class="prod-benefit"><span class="lbl">Does</span> ${escapeHtml(p.note)}</div>
+      <div class="prod-why"><span class="lbl">Why you need it</span> ${purposeFor(p)}</div>
+      <div class="prod-foot">
+        <a class="shop" href="${shopUrl(p)}" target="_blank" rel="noopener noreferrer">Shop ↗</a>
       </div>
     </div>`;
 }
@@ -1073,14 +1088,17 @@ function loadSaved() {
 }
 
 function routinePlainText() {
-  const { am, pm } = routineFor(currentTier, routineMode);
-  const line = p => `  • [${p.role}] ${p.brand} ${p.name} (${p.origin === 'kr' ? 'Korea' : 'Japan'}, ${TIER_LABEL[p.tier]})${ownedMatch(p) ? ' — you already have this' : ''}`;
+  const products = productsFor(currentTier, routineMode);
+  const block = p => [
+    `• ${p.brand} ${p.name} (${p.origin === 'kr' ? '🇰🇷 Korea' : '🇯🇵 Japan'}, ${TIER_LABEL[p.tier]})${ownedMatch(p) ? ' — you already have this' : ''}`,
+    `    Does: ${p.note}`,
+    `    Why: ${purposeFor(p)}`,
+  ].join("\n");
   return [
-    `Dewy — my ${routineMode === 'minimal' ? 'minimal' : 'full'} ${TIER_LABEL[currentTier]} K-beauty × J-beauty routine`,
-    profile.concerns.length ? `Concerns: ${profile.concerns.map(k => CONCERNS[k].label).join(", ")}` : "",
-    ``, `☀️ Morning`, ...am.map(line),
-    ``, `🌙 Evening`, ...pm.map(line),
-    ``, `Tip: start with one step tonight — consistency beats a big shelf.`,
+    `Dewy — what to use (${TIER_LABEL[currentTier]}), Korea & Japan only`,
+    profile.concerns.length ? `For: ${profile.concerns.map(k => CONCERNS[k].label).join(", ")}` : "",
+    ``, ...products.map(block),
+    ``, `Tip: start with one product tonight — consistency beats a big shelf.`,
   ].filter(l => l !== null).join("\n");
 }
 
