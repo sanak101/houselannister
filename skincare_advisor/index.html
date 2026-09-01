@@ -353,6 +353,32 @@
   .send:disabled { opacity: .4; cursor: default; }
   .send:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
+  .mic {
+    flex: 0 0 auto;
+    width: 44px; height: 44px; border-radius: 50%;
+    border: 1.5px solid var(--accent); background: transparent; color: var(--accent);
+    font-size: 18px; cursor: pointer; display: grid; place-items: center;
+    transition: transform .12s, background .2s, color .2s;
+  }
+  .mic:active { transform: scale(.9); }
+  .mic:disabled { opacity: .4; cursor: default; }
+  .mic:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mic.listening {
+    background: var(--rose); border-color: var(--rose); color: #fff;
+    animation: pulse 1.1s infinite;
+  }
+  @keyframes pulse { 0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--rose) 55%,transparent)} 50%{box-shadow:0 0 0 9px transparent} }
+  @media (prefers-reduced-motion: reduce) { .mic.listening { animation: none; } }
+  .mic[hidden] { display: none; }
+
+  .voice-btn {
+    border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-soft);
+    width: 36px; height: 36px; border-radius: 50%; font-size: 15px; cursor: pointer;
+    display: grid; place-items: center; transition: background .2s, color .2s;
+  }
+  .voice-btn[aria-pressed="true"] { background: var(--accent); color: var(--user-ink); border-color: var(--accent); }
+  .voice-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
   .disclaimer {
     font-size: 12px; color: var(--ink-soft);
     background: var(--surface-2); border: 1px solid var(--line);
@@ -369,7 +395,8 @@
       <span class="head-name">Dewy</span>
       <span class="head-status" id="status"><span class="dot"></span>online · K &amp; J beauty guide</span>
     </div>
-    <button class="theme-btn" id="theme" aria-label="Toggle light and dark theme">◑</button>
+    <button class="voice-btn" id="voice" aria-label="Read replies aloud" aria-pressed="false" style="margin-left:auto">🔈</button>
+    <button class="theme-btn" id="theme" aria-label="Toggle light and dark theme" style="margin-left:8px">◑</button>
   </header>
 
   <div class="thread" id="thread" aria-live="polite"></div>
@@ -378,6 +405,7 @@
   <div class="composer">
     <div class="chips" id="chips"></div>
     <div class="input-row">
+      <button class="mic" id="mic" aria-label="Speak your answer" hidden>🎤</button>
       <input id="text" type="text" autocomplete="off" placeholder="Type a message…" aria-label="Message">
       <button class="send" id="send" aria-label="Send">↑</button>
     </div>
@@ -562,6 +590,9 @@ const chipsEl = document.getElementById('chips');
 const input = document.getElementById('text');
 const sendBtn = document.getElementById('send');
 const statusEl = document.getElementById('status');
+const micBtn = document.getElementById('mic');
+const voiceBtn = document.getElementById('voice');
+let micEnabled = false;
 
 const profile = { name: "there", age: 0, skin: "", concerns: [] };
 let stage = "name";
@@ -603,6 +634,7 @@ async function botSay(html, opts = {}) {
   row.appendChild(inner);
   thread.appendChild(row);
   scroll();
+  if (!opts.card) speak(html);
   await wait(reduce ? 60 : 260);
 }
 
@@ -621,7 +653,8 @@ const clearChips = () => (chipsEl.innerHTML = '');
 function setInput(enabled, placeholder) {
   input.disabled = !enabled;
   sendBtn.disabled = !enabled;
-  input.placeholder = placeholder || 'Type a message…';
+  if (micBtn) micBtn.disabled = !enabled || !micEnabled;
+  input.placeholder = placeholder || (micEnabled ? 'Type or tap 🎤 to talk…' : 'Type a message…');
   if (enabled) input.focus();
 }
 
@@ -675,7 +708,72 @@ async function handle(text) {
     profile.age = n;
     setInput(false);
     await askSkin();
+  } else if (stage === "skin") {
+    const k = matchSkin(text);
+    if (!k) { await botSay("No worries — is it oily, dry, combination, normal, or sensitive? (or tap below)"); setInput(true, "Tap or say your skin type…"); return; }
+    addUser(text);
+    profile.skin = k;
+    clearChips();
+    setInput(false);
+    await askConcerns();
+  } else if (stage === "concerns") {
+    const found = matchConcerns(text);
+    found.forEach(k => selected.add(k));
+    addUser(text);
+    if (isBuildTrigger(text) || (found.length && /\b(and that'?s (it|all)|done|build|ready|nothing else|no more)\b/i.test(text))) {
+      await deliver();
+      return;
+    }
+    if (found.length) {
+      renderConcernChips();
+      await botSay(`Added <b>${found.map(k => CONCERNS[k].label).join(", ")}</b>. Anything else? Say “that’s all” or tap <b>Build my routine</b>. 💚`);
+    } else if (isBuildTrigger(text)) {
+      await deliver();
+    } else {
+      renderConcernChips();
+      await botSay("Tell me what's bugging you — acne, dryness, dark spots, redness, dullness, oiliness, or fine lines. Or just tap below. 🙂");
+    }
+    setInput(true, "Say your concerns…");
   }
+}
+
+// ---- natural-language parsing (for typed or spoken answers) ------------
+
+const SKIN_WORDS = {
+  oily: ["oily", "oil", "greasy", "shiny"],
+  dry: ["dry", "dryness", "flaky", "flaking", "tight", "dehydrated"],
+  combo: ["combination", "combo", "both"],
+  normal: ["normal", "fine", "balanced", "okay", "ok"],
+  sensitive: ["sensitive", "reactive", "redness", "irritated"],
+  unsure: ["not sure", "unsure", "dunno", "no idea", "don't know", "dont know", "idk"],
+};
+function matchSkin(text) {
+  const t = text.toLowerCase();
+  for (const k of ["unsure", "sensitive", "combo", "oily", "dry", "normal"]) {
+    if (SKIN_WORDS[k].some(w => t.includes(w))) return k;
+  }
+  return null;
+}
+
+const CONCERN_WORDS = {
+  acne: ["acne", "breakout", "breakouts", "pimple", "pimples", "zit", "zits", "spot", "spots"],
+  aging: ["aging", "ageing", "wrinkle", "wrinkles", "fine line", "fine lines", "lines", "anti-aging", "anti aging"],
+  dryness: ["dry", "dryness", "flaky", "flaking", "dehydrated"],
+  oily: ["oily", "oiliness", "greasy", "pore", "pores"],
+  pigmentation: ["pigment", "dark spot", "dark spots", "uneven", "tone", "hyperpigmentation", "melasma", "discolou"],
+  sensitivity: ["sensitive", "sensitivity", "redness", "red ", "irritation", "rosacea"],
+  dullness: ["dull", "dullness", "glow", "radiance", "brighten", "brightness", "lackluster"],
+};
+function matchConcerns(text) {
+  const t = " " + text.toLowerCase() + " ";
+  const out = [];
+  for (const [k, words] of Object.entries(CONCERN_WORDS)) {
+    if (words.some(w => t.includes(w))) out.push(k);
+  }
+  return out;
+}
+function isBuildTrigger(text) {
+  return /\b(build|done|finish|finished|ready|go|that'?s (it|all)|thats (it|all)|nothing else|no more|that is all)\b/i.test(text.toLowerCase());
 }
 
 async function askAge() {
@@ -694,18 +792,19 @@ function pickAge(n) { addUser(labelForAge(n)); clearChips(); profile.age = n; se
 function labelForAge(n){ return n<18?"Under 18":n<25?"18–24":n<35?"25–34":n<45?"35–44":"45+"; }
 
 async function askSkin() {
-  await botSay("Got it. How does your skin feel most days?");
-  setInput(false);
-  const opts = [["oily","Oily"],["dry","Dry"],["combo","Combination"],["normal","Normal"],["sensitive","Sensitive"],["unsure","Not sure"]];
-  setChips(opts.map(([k,l]) => chip(l, () => { addUser(l); clearChips(); profile.skin = k; askConcerns(); })));
   stage = "skin";
+  await botSay("Got it. How does your skin feel most days?");
+  const opts = [["oily","Oily"],["dry","Dry"],["combo","Combination"],["normal","Normal"],["sensitive","Sensitive"],["unsure","Not sure"]];
+  setChips(opts.map(([k,l]) => chip(l, () => { addUser(l); clearChips(); setInput(false); profile.skin = k; askConcerns(); })));
+  setInput(true, "Tap or say your skin type…");
 }
 
 async function askConcerns() {
-  selected = new Set();
-  await botSay("And what's actually bugging you right now? Tap all that apply, then hit <b>Build my routine</b>. 💚");
-  renderConcernChips();
   stage = "concerns";
+  selected = new Set();
+  await botSay("And what's actually bugging you right now? Tap all that apply (or just tell me), then hit <b>Build my routine</b>. 💚");
+  renderConcernChips();
+  setInput(true, "Say your concerns…");
 }
 
 function renderConcernChips() {
@@ -903,6 +1002,86 @@ themeBtn.onclick = () => {
   const isDark = cur ? cur === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
 };
+
+// ---- voice: browser speech (talk to Dewy, and hear it reply) -----------
+
+const synth = window.speechSynthesis || null;
+let voiceOut = false;
+try { voiceOut = localStorage.getItem('dewy.voice') === '1'; } catch (e) {}
+
+function stripForSpeech(html) {
+  const tmp = document.createElement('div');
+  tmp.innerHTML = html;
+  let t = tmp.textContent || '';
+  t = t.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2190}-\u{21FF}️‍]/gu, '');
+  return t.replace(/\s+/g, ' ').trim();
+}
+// Called by botSay for every non-card message.
+function speak(html) {
+  if (!voiceOut || !synth) return;
+  const text = stripForSpeech(html);
+  if (!text) return;
+  try {
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 1.03; u.pitch = 1.06; u.lang = 'en-US';
+    synth.speak(u);
+  } catch (e) {}
+}
+
+function setVoiceBtn() {
+  voiceBtn.setAttribute('aria-pressed', voiceOut ? 'true' : 'false');
+  voiceBtn.textContent = voiceOut ? '🔊' : '🔈';
+  voiceBtn.setAttribute('aria-label', voiceOut ? 'Turn off spoken replies' : 'Read replies aloud');
+}
+if (!synth) {
+  voiceBtn.hidden = true;
+} else {
+  voiceBtn.onclick = () => {
+    voiceOut = !voiceOut;
+    try { localStorage.setItem('dewy.voice', voiceOut ? '1' : '0'); } catch (e) {}
+    setVoiceBtn();
+    if (voiceOut) { speak('Voice on. I will read my replies aloud.'); toast('Voice on 🔊'); }
+    else { try { synth.cancel(); } catch (e) {} toast('Voice off'); }
+  };
+  setVoiceBtn();
+}
+
+// Speech-to-text (mic) — feature-detected; hidden where unsupported.
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+let recog = null, listening = false;
+function stopListening() {
+  listening = false;
+  micBtn.classList.remove('listening');
+  micBtn.textContent = '🎤';
+}
+if (SR) {
+  recog = new SR();
+  recog.lang = 'en-US';
+  recog.interimResults = false;
+  recog.maxAlternatives = 1;
+  recog.onresult = e => { input.value = e.results[0][0].transcript; };
+  recog.onend = () => { const had = input.value.trim(); stopListening(); if (had) submit(); };
+  recog.onerror = ev => {
+    stopListening();
+    if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') toast('Mic blocked — allow it, or type instead');
+    else if (ev.error === 'no-speech') toast("Didn't catch that — try again");
+    else if (ev.error !== 'aborted') toast('Voice input unavailable — type instead');
+  };
+  micEnabled = true;
+  micBtn.hidden = false;
+  micBtn.onclick = () => {
+    if (micBtn.disabled) return;
+    if (listening) { try { recog.stop(); } catch (e) {} return; }
+    try {
+      if (synth) synth.cancel();
+      recog.start();
+      listening = true;
+      micBtn.classList.add('listening');
+      micBtn.textContent = '●';
+    } catch (e) { toast('Voice input not available'); }
+  };
+}
 
 start();
 </script>
