@@ -22,26 +22,25 @@ No dependencies — just Python 3.8+ and the standard library.
 
 ## Conversation & recommendation behaviour (web app)
 
-- **Products, not a routine** — instead of an AM/PM routine, it gives a short
-  list of *what to use*, and for **every product** shows a **Does** line (the
-  benefit) and a **Why you need it** line (its purpose). A **Just essentials /
-  More options** toggle controls how many products; **Budget/Balanced/Splurge**
-  swaps the price tier.
-- **Keeps talking after the routine** — the chat stays open. You can add a
-  concern ("I also have dark spots"), say what you already own ("I already use
-  COSRX snail mucin" → it's marked ✓ so you don't double up), or ask for a
-  budget/splurge or minimal/full change, all in plain language, and the routine
-  updates live.
-- **Korean & Japanese only** — every recommendation is a K- or J-beauty
-  product. Ask for a non-K/J brand and it politely stays in its lane.
+- **Ingredients, not brands** — it tells you *what to use, when, and why*:
+  each recommendation is a generic step/active (face wash, hydrating toner,
+  niacinamide, vitamin C serum, salicylic acid, retinol, SPF…) with a **when**
+  pill (e.g. "At night", "Every morning"), a **Does** line (benefit) and a
+  **Why you need it** line (purpose). No specific products or price tiers, so
+  you can buy any brand.
+- **Keep it simple / Show everything** toggle controls how many actives.
+- **Keeps talking after** — the chat stays open. Add a concern ("I also have
+  dark spots"), say what you already use ("I already use niacinamide" → it's
+  marked ✓ so you don't double up), or ask to simplify, all in plain language,
+  and the list updates live.
 
-## Products it suggests
+## What it suggests
 
-Real, well-known K-beauty and J-beauty products, mapped to concerns — e.g.
-COSRX Advanced Snail 96 Mucin Essence, Beauty of Joseon Relief Sun SPF50+,
-Rohto Melano CC Vitamin C Essence, Hada Labo Gokujyun Lotion, Anua Heartleaf
-Toner, SKIN1004 Centella Ampoule, Bioré UV Aqua Rich, and more. Edit the
-`CONCERNS` data in either file to change them.
+Well-established ingredients/steps mapped to concerns — e.g. salicylic acid
+(BHA) for acne, retinol for fine lines, vitamin C serum for dark spots and
+dullness, niacinamide for oil, hyaluronic acid for dryness, centella for
+sensitivity, plus the everyday essentials (face wash, toner, moisturiser,
+SPF). Edit the `ESSENTIALS` and `ACTIVES` data in `index.html` to change them.
 
 ## What it does
 

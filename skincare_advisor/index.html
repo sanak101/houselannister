@@ -1,5 +1,5 @@
 <title>Dewy Advisor</title>
-<meta name="description" content="A gentle chat advisor that builds you a Korean & Japanese skincare routine.">
+<meta name="description" content="A gentle chat advisor that tells you which skincare ingredients to use, when, and why.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap">
@@ -254,6 +254,12 @@
   }
   .prod-body { min-width: 0; flex: 1; }
   .prod-col { flex-direction: column; align-items: stretch; gap: 5px; }
+  .prod-when {
+    align-self: flex-start;
+    font-size: 11px; font-weight: 700; letter-spacing: .3px;
+    color: var(--accent); background: var(--accent-soft);
+    padding: 3px 9px; border-radius: 20px;
+  }
   .prod-role { font-size: 11px; letter-spacing: .5px; text-transform: uppercase; color: var(--ink-soft); font-weight: 600; }
   .prod-name { font-size: 15px; font-weight: 600; margin: 1px 0 2px; line-height: 1.35; }
   .prod-name .brand { color: var(--accent); }
@@ -410,7 +416,7 @@
     <div class="avatar">✿</div>
     <div class="head-meta">
       <span class="head-name">Dewy</span>
-      <span class="head-status" id="status"><span class="dot"></span>online · K &amp; J beauty guide</span>
+      <span class="head-status" id="status"><span class="dot"></span>online · your skincare guide</span>
     </div>
     <button class="voice-btn" id="voice" aria-label="Read replies aloud" aria-pressed="false" style="margin-left:auto">🔈</button>
     <button class="theme-btn" id="theme" aria-label="Toggle light and dark theme" style="margin-left:8px">◑</button>
@@ -433,12 +439,12 @@
 "use strict";
 
 /* ----------------------------------------------------------------------
-   Dewy — a gentle K-beauty × J-beauty skincare advisor.
+   Dewy — a gentle skincare advisor that recommends ingredients, not brands.
 
    Persuasion here is honest by design: it explains real benefits and sets
    realistic expectations. It never manufactures fear, shames anyone about
    their appearance, or claims a person is "at a loss" without a product.
-   Real products from Korean and Japanese brands, mapped to concerns.
+   Generic, proven ingredients (not brands), mapped to concerns.
 ---------------------------------------------------------------------- */
 
 const CONCERNS = {
@@ -504,93 +510,46 @@ const CONCERNS = {
   },
 };
 
-/* Tiered product pool, organised by routine slot. Each product carries a
-   price tier (budget / balanced / splurge) and, where relevant, the concerns
-   it best suits (`for`). The routine picks per slot by the chosen tier,
-   preferring a product that matches one of the user's concerns. All real,
-   well-known Korean & Japanese products. */
-const POOL = {
-  oil: [
-    { tier: "budget",   brand: "Kosé Softymo", name: "Speedy Cleansing Oil", origin: "jp", role: "Oil cleanse (PM)", note: "Melts off SPF & makeup — great value." },
-    { tier: "balanced", brand: "DHC", name: "Deep Cleansing Oil", origin: "jp", role: "Oil cleanse (PM)", note: "The J-beauty classic first cleanse." },
-    { tier: "splurge",  brand: "Shu Uemura", name: "Ultime8 Cleansing Oil", origin: "jp", role: "Oil cleanse (PM)", note: "Luxe first cleanse — silky, thorough." },
+/* Ingredient / step recommendations — NOT specific brands. Each entry says
+   what to use, WHEN to use it, what it does, and why it's needed. */
+
+// Core steps everyone should have, in order.
+const ESSENTIALS = [
+  { name: "Gentle face wash", when: "Morning & night", does: "Cleans off oil, sweat and grime without stripping your skin.", why: "The base step — clean skin lets everything after it actually absorb and work." },
+  { name: "Hydrating toner", when: "Right after washing", does: "Rehydrates and rebalances skin straight after cleansing.", why: "Preps skin so your serum and moisturiser sink in better, and kills that tight post-wash feeling." },
+  { name: "Moisturiser", when: "Morning & night", does: "Seals in hydration and repairs your skin barrier.", why: "Keeps skin soft and protected — even oily skin needs it, or it overproduces oil." },
+  { name: "Sunscreen SPF 30+", when: "Every morning", does: "Shields skin from UV rays.", why: "UV is the #1 cause of ageing, dark spots and dullness — the single most important step, never skip it." },
+];
+
+// Active ingredients to add, keyed by concern.
+const ACTIVES = {
+  acne: [
+    { name: "Salicylic acid (BHA)", when: "A few nights a week", does: "Exfoliates inside the pore to clear and prevent breakouts.", why: "Gets to the root of acne by stopping pores from clogging in the first place." },
+    { name: "Niacinamide", when: "At night", does: "Calms inflammation and controls excess oil.", why: "Reduces redness and future breakouts without irritating skin." },
   ],
-  cleanse: [
-    { tier: "budget",   brand: "COSRX", name: "Low pH Good Morning Gel Cleanser", origin: "kr", role: "Cleanser", note: "Soft, low-pH daily rinse." },
-    { tier: "budget",   brand: "COSRX", name: "Salicylic Acid Daily Gentle Cleanser", origin: "kr", role: "Cleanser", note: "BHA keeps pores clear without stripping.", for: ["acne", "oily"] },
-    { tier: "balanced", brand: "Shiseido Senka", name: "Perfect Whip Foam", origin: "jp", role: "Cleanser", note: "Cushiony foam Japan swears by." },
-    { tier: "splurge",  brand: "Sulwhasoo", name: "Gentle Cleansing Foam", origin: "kr", role: "Cleanser", note: "Luxe hanbang cleanse, never tight." },
+  aging: [
+    { name: "Retinol", when: "At night — start 2 nights a week", does: "Speeds up cell turnover to smooth fine lines and texture.", why: "The most proven anti-ageing active there is; start slow so skin adjusts." },
+    { name: "Vitamin C serum", when: "In the morning", does: "Antioxidant that brightens and defends against daily damage.", why: "Boosts your sunscreen and helps keep skin firm and even-toned." },
   ],
-  toner: [
-    { tier: "budget",   brand: "Hada Labo", name: "Gokujyun Hyaluronic Lotion", origin: "jp", role: "Toner / Lotion", note: "Japan's best-selling layerable hydrator." },
-    { tier: "balanced", brand: "Anua", name: "Heartleaf 77 Soothing Toner", origin: "kr", role: "Toner", note: "Balances oil, calms without stripping.", for: ["oily", "acne"] },
-    { tier: "balanced", brand: "Round Lab", name: "1025 Dokdo Toner", origin: "kr", role: "Toner", note: "Mild, hydrating, fragrance-light.", for: ["sensitivity", "dryness"] },
-    { tier: "splurge",  brand: "SK-II", name: "Facial Treatment Essence (Pitera)", origin: "jp", role: "Essence", note: "Iconic Japanese ferment essence." },
+  dryness: [
+    { name: "Hyaluronic acid serum", when: "AM & PM, on damp skin", does: "Pulls water into the skin for lasting hydration.", why: "Plumps tight, dry skin fast — apply on damp skin, then lock it in with moisturiser." },
   ],
-  moisturize: [
-    { tier: "budget",   brand: "Illiyoon", name: "Ceramide Ato Concentrate Cream", origin: "kr", role: "Moisturizer", note: "Ceramides rebuild a dry barrier.", for: ["dryness"] },
-    { tier: "balanced", brand: "COSRX", name: "Advanced Snail 92 All-in-One Cream", origin: "kr", role: "Moisturizer", note: "Dewy, plumping daily cream." },
-    { tier: "balanced", brand: "Curél (Kao)", name: "Intensive Moisture Cream", origin: "jp", role: "Moisturizer", note: "Ceramide care for sensitive skin.", for: ["sensitivity"] },
-    { tier: "splurge",  brand: "Sulwhasoo", name: "Concentrated Ginseng Renewing Cream", origin: "kr", role: "Moisturizer", note: "Luxury Korean ginseng cream." },
+  oily: [
+    { name: "Niacinamide", when: "Morning or night", does: "Regulates oil and minimises the look of pores.", why: "Balances shine without stripping, so skin stops overproducing oil." },
+    { name: "Salicylic acid (BHA)", when: "A few nights a week", does: "Clears out congested, oily pores.", why: "Keeps pores clear so they look smaller and break out less." },
   ],
-  spf: [
-    { tier: "budget",   brand: "Bioré", name: "UV Aqua Rich Watery Essence SPF50+", origin: "jp", role: "Sunscreen", note: "Weightless, watery — the J-beauty classic." },
-    { tier: "balanced", brand: "Beauty of Joseon", name: "Relief Sun: Rice + Probiotics SPF50+", origin: "kr", role: "Sunscreen", note: "Light, no white cast — a K-beauty favourite." },
-    { tier: "splurge",  brand: "Shiseido Anessa", name: "Perfect UV Sunscreen Milk SPF50+", origin: "jp", role: "Sunscreen", note: "Premium, sweat-proof gold standard." },
+  pigmentation: [
+    { name: "Vitamin C serum", when: "In the morning", does: "Fades dark spots and evens skin tone over time.", why: "The go-to brightening active; pair it with SPF or spots just come back." },
+    { name: "Alpha arbutin or niacinamide", when: "At night", does: "Targets stubborn pigmentation gently.", why: "Layers with vitamin C to fade marks faster, without irritation." },
   ],
-  // Treatment / serum options keyed by concern.
-  treat: {
-    acne:         [{ tier: "budget", brand: "Rohto Melano CC", name: "Vitamin C Essence", origin: "jp", role: "Serum", note: "Fades post-acne marks." },
-                   { tier: "balanced", brand: "Some By Mi", name: "AHA-BHA-PHA 30 Days Miracle Serum", origin: "kr", role: "Serum", note: "Clears and smooths breakout-prone skin." }],
-    aging:        [{ tier: "budget", brand: "Some By Mi", name: "Retinol Intense Advanced Serum", origin: "kr", role: "Serum", note: "Accessible retinol for early lines." },
-                   { tier: "balanced", brand: "Beauty of Joseon", name: "Revive Serum: Ginseng + Retinal", origin: "kr", role: "Serum", note: "Gentle retinal, barrier-friendly." },
-                   { tier: "splurge", brand: "Sulwhasoo", name: "First Care Activating Serum", origin: "kr", role: "Serum", note: "Hanbang firming treatment." }],
-    dryness:      [{ tier: "budget", brand: "COSRX", name: "Advanced Snail 96 Mucin Essence", origin: "kr", role: "Essence", note: "Snail mucin — deep, lasting hydration." },
-                   { tier: "splurge", brand: "SK-II", name: "Facial Treatment Essence (Pitera)", origin: "jp", role: "Essence", note: "Luxe ferment for supple skin." }],
-    oily:         [{ tier: "budget", brand: "COSRX", name: "Niacinamide 15 Serum", origin: "kr", role: "Serum", note: "Regulates oil, refines the look of pores." }],
-    pigmentation: [{ tier: "budget", brand: "Rohto Melano CC", name: "Vitamin C Brightening Essence", origin: "jp", role: "Serum", note: "The J-beauty cult pick for dark spots." },
-                   { tier: "balanced", brand: "Beauty of Joseon", name: "Glow Deep Serum: Rice + Alpha Arbutin", origin: "kr", role: "Serum", note: "Brightens and evens tone." },
-                   { tier: "splurge", brand: "SK-II", name: "GenOptics Aura Essence", origin: "jp", role: "Serum", note: "Premium spot-brightening serum." }],
-    sensitivity:  [{ tier: "budget", brand: "Purito", name: "Centella Green Level Buffet Serum", origin: "kr", role: "Serum", note: "Affordable cica calm." },
-                   { tier: "balanced", brand: "SKIN1004", name: "Madagascar Centella Ampoule", origin: "kr", role: "Ampoule", note: "Cica calms redness and irritation." }],
-    dullness:     [{ tier: "budget", brand: "Kikumasamune", name: "Sake Skin Lotion", origin: "jp", role: "Lotion", note: "Rice/sake ferment — glassy glow, great value." },
-                   { tier: "balanced", brand: "Beauty of Joseon", name: "Glow Deep Serum: Rice + Alpha Arbutin", origin: "kr", role: "Serum", note: "Rice extract for radiance." },
-                   { tier: "splurge", brand: "SK-II", name: "Facial Treatment Essence (Pitera)", origin: "jp", role: "Essence", note: "Iconic radiance-boosting essence." }],
-  },
+  sensitivity: [
+    { name: "Centella (cica)", when: "Morning & night", does: "Soothes redness and calms irritation.", why: "Strengthens a reactive barrier so skin flares up less." },
+  ],
+  dullness: [
+    { name: "Vitamin C serum", when: "In the morning", does: "Brightens and revives tired, dull skin.", why: "Instant radiance now, plus a real long-term glow." },
+    { name: "AHA exfoliant (glycolic / lactic)", when: "1–2 nights a week", does: "Buffs away dead surface skin.", why: "Clears the dull buildup so fresh, glowy skin shows through." },
+  ],
 };
-
-const TIERS = ["budget", "balanced", "splurge"];
-const TIER_LABEL = { budget: "Budget", balanced: "Balanced", splurge: "Splurge" };
-const TIER_TAG = { budget: "£", balanced: "££", splurge: "£££" };
-
-// Pick the product from a list closest to the desired tier, preferring a
-// concern match when one exists at any tier.
-function pickByTier(list, tier, concerns) {
-  if (!list || !list.length) return null;
-  const matched = concerns
-    ? list.filter(p => p.for && p.for.some(c => concerns.includes(c)))
-    : [];
-  const pool = matched.length ? matched : list;
-  const order = tier === "budget" ? ["budget", "balanced", "splurge"]
-              : tier === "splurge" ? ["splurge", "balanced", "budget"]
-              : ["balanced", "budget", "splurge"];
-  for (const t of order) { const hit = pool.find(p => p.tier === t); if (hit) return hit; }
-  return pool[0];
-}
-
-function pickTreatments(concerns, tier) {
-  const out = [];
-  const seen = new Set();
-  for (const k of concerns.slice(0, 2)) {
-    const p = pickByTier(POOL.treat[k], tier, null);
-    if (p && !seen.has(p.name)) { seen.add(p.name); out.push(p); }
-  }
-  return out;
-}
-
-function shopUrl(p) {
-  return "https://www.google.com/search?tbm=shop&q=" + encodeURIComponent(p.brand + " " + p.name);
-}
 
 function ageNote(age) {
   if (age < 18) return "At your age the best move is genuinely simple: gentle cleanser, light lotion, and daily sunscreen. Skip harsh actives — your skin doesn't need them yet. ✨";
@@ -637,7 +596,7 @@ async function typing() {
   scroll();
   await wait(reduce ? 120 : 520 + Math.random() * 380);
   row.remove();
-  statusEl.innerHTML = '<span class="dot"></span>online · K &amp; J beauty guide';
+  statusEl.innerHTML = '<span class="dot"></span>online · your skincare guide';
 }
 
 async function botSay(html, opts = {}) {
@@ -693,8 +652,8 @@ async function start() {
 
 async function beginIntake() {
   clearChips();
-  await botSay("Hi there! 👋 I'm <b>Dewy</b> — your Korean &amp; Japanese skincare guide.");
-  await botSay("I'll ask a few quick things, then build you a real K-beauty × J-beauty routine. Nothing pushy, promise — just what genuinely works. 🌿");
+  await botSay("Hi there! 👋 I'm <b>Dewy</b> — your skincare guide.");
+  await botSay("I'll ask a few quick things, then tell you exactly which ingredients to use, when, and why. Nothing pushy, promise — just what genuinely works. 🌿");
   await botSay("First — what should I call you?");
   setInput(true, "Your name…");
   stage = "name";
@@ -706,7 +665,6 @@ async function resumeSaved(saved) {
   profile.age = saved.age || 0;
   profile.skin = saved.skin || "";
   profile.concerns = (saved.concerns || []).filter(k => CONCERNS[k]);
-  currentTier = TIERS.includes(saved.tier) ? saved.tier : "balanced";
   routineMode = (saved.mode === "full" || saved.mode === "minimal") ? saved.mode : "minimal";
   ownedTokens = Array.isArray(saved.owned) ? saved.owned : [];
   selected = new Set(profile.concerns);
@@ -757,31 +715,15 @@ async function handle(text) {
     addUser(text);
     const t = text.toLowerCase();
 
-    // Routine length
-    if (/\b(minimal|simpler|simplify|fewer|less|shorter|too many|too much|barebones|bare minimum)\b/.test(t)) {
+    // How much
+    if (/\b(minimal|simpler|simplify|fewer|less|shorter|too many|too much|barebones|bare minimum|keep it simple)\b/.test(t)) {
       routineMode = "minimal"; refreshCard();
-      await botSay("Trimmed to just the essentials — cleanser, your treatment, moisturiser and SPF. Fewer products, all the impact. 🌿");
+      await botSay("Kept it simple — face wash, toner, your key active, moisturiser and SPF. Fewer things, all the impact. 🌿");
       return followupDone();
     }
-    if (/\b(full|fuller|more|more steps|complete|detailed|longer|the works|10 step|ten step|layer|layering|options)\b/.test(t)) {
+    if (/\b(full|fuller|more|more steps|complete|detailed|everything|the works|extra|show all)\b/.test(t)) {
       routineMode = "full"; refreshCard();
-      await botSay("Added a few more options — a hydrating toner and an oil cleanse — updated above. ✨");
-      return followupDone();
-    }
-    // Budget tier
-    if (/\b(budget|cheap|cheaper|affordable|drugstore|save money)\b/.test(t)) {
-      currentTier = "budget"; refreshCard();
-      await botSay("Swapped to budget-friendly picks — updated above. 💧");
-      return followupDone();
-    }
-    if (/\b(splurge|luxury|luxurious|premium|high[- ]?end|expensive|treat myself)\b/.test(t)) {
-      currentTier = "splurge"; refreshCard();
-      await botSay("Bumped to the splurge tier — updated above. ✨");
-      return followupDone();
-    }
-    // Non-K/J brands → politely stay in lane
-    if (/\b(cerave|the ordinary|la roche|roche-posay|neutrogena|paula'?s choice|drunk elephant|clinique|olay|western|american|european|the inkey)\b/.test(t)) {
-      await botSay("I only recommend <b>Korean &amp; Japanese</b> skincare — that's my whole focus. 🇰🇷🇯🇵 Tell me the concern and I'll match a K or J product to it.");
+      await botSay("Showing every active for your concerns — updated above. ✨");
       return followupDone();
     }
     // What they already use → mark it, don't double up
@@ -790,7 +732,7 @@ async function handle(text) {
       const hit = ownedTokens.length;
       await botSay(hit
         ? "Nice — I marked what you already have (see ✓ above) so you're not doubling up. Keep using it; the rest just fills the gaps. 🙌"
-        : "Got it — I'll keep that in mind and won't pile on extras. Tell me the brand and product and I'll slot it in. 🙌");
+        : "Got it — I'll keep that in mind and won't pile on extras. Tell me the ingredient and I'll slot it in. 🙌");
       return followupDone();
     }
     // New concern(s)
@@ -799,11 +741,11 @@ async function handle(text) {
       profile.concerns.push(...found);
       selected = new Set(profile.concerns);
       refreshCard();
-      await botSay(`Added <b>${found.map(k => CONCERNS[k].label).join(", ")}</b> — added a product for it above. ${CONCERNS[found[0]].why}`);
+      await botSay(`Added <b>${found.map(k => CONCERNS[k].label).join(", ")}</b> — added what to use for it above. ${CONCERNS[found[0]].why}`);
       return followupDone();
     }
     // Fallback
-    await botSay("I've got you — tell me a <b>concern</b> (acne, dryness, dark spots, redness, dullness, oiliness, fine lines), or <b>what you already use</b>, and I'll adjust. I stick to <b>K &amp; J</b> products only. 🌿");
+    await botSay("I've got you — tell me a <b>concern</b> (acne, dryness, dark spots, redness, dullness, oiliness, fine lines), or <b>what you already use</b>, and I'll adjust. 🌿");
     return followupDone();
   }
 }
@@ -815,9 +757,9 @@ function followupDone() {
 
 // ---- natural-language parsing (for typed or spoken answers) ------------
 
-// Products the user already owns (matched loosely against the K/J catalog).
+// Ingredients the user already uses (matched loosely against the names above).
 let ownedTokens = [];
-const OWNED_STOP = new Set(["with","and","the","for","skin","face","cream","from","your","also","some","that","this","have","using","already","currently","every","night","morning","been","only","just","them","they","really","serum","lotion","toner","essence","ampoule","moisturizer","moisturiser","sunscreen","cleanser"]);
+const OWNED_STOP = new Set(["with","and","the","for","skin","face","from","your","also","some","that","this","have","using","already","currently","every","night","morning","been","only","just","them","they","really","gentle","hydrating","daily"]);
 function addOwned(text) {
   text.toLowerCase().split(/[^a-z0-9]+/).forEach(w => {
     if (w.length > 3 && !OWNED_STOP.has(w) && !ownedTokens.includes(w)) ownedTokens.push(w);
@@ -828,11 +770,8 @@ function mentionsOwned(text) {
 }
 function ownedMatch(p) {
   if (!ownedTokens.length) return false;
-  const brandTokens = p.brand.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 2);
   const nameTokens = p.name.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 3);
-  const brandHit = brandTokens.some(b => ownedTokens.includes(b));
-  const nameHit = nameTokens.some(n => ownedTokens.includes(n));
-  return brandHit && nameHit;
+  return nameTokens.some(n => ownedTokens.includes(n));
 }
 
 // ---- concern / skin parsing (unchanged below) --------------------------
@@ -937,7 +876,7 @@ async function deliver(resumed) {
 
   await botSay(buildRoutineCard(), { card: true });
 
-  await botSay(`No fluff — just the products that'll genuinely move the needle for your skin, each with what it does and why it matters. Everything's <b>Korean or Japanese</b>. Tap <b>Shop</b> on any of them. 💪`);
+  await botSay(`No fluff — just the ingredients that'll genuinely move the needle, with <b>when</b> to use each, what it does, and why it matters. Pick any brand you like for these. 💪`);
 
   await botSay("A gentle reminder — skincare helps, but it's <b>not a verdict on your worth</b>, and it's not magic. If anything's painful, spreading, or worrying you, please see a dermatologist. That's the real pro move. 🩺", { disclaimer: true });
 
@@ -957,57 +896,35 @@ function followupChips() {
   ]);
 }
 
-let currentTier = "balanced";
-let routineMode = "minimal";   // "minimal" = just the essentials, "full" = more options
+let routineMode = "minimal";   // "minimal" = essentials + your key active(s), "full" = every active
 
-// The list of products to recommend (deduped), for a price tier + count.
-function productsFor(tier, mode) {
+// The list of ingredient/step recommendations (deduped), in order of use.
+function productsFor(mode) {
   const c = profile.concerns;
-  const cleanse = pickByTier(POOL.cleanse, tier, c);
-  const toner = pickByTier(POOL.toner, tier, c);
-  const moist = pickByTier(POOL.moisturize, tier, c);
-  const spf = pickByTier(POOL.spf, tier, c);
-  const oil = pickByTier(POOL.oil, tier, c);
-  const treats = pickTreatments(c, tier);
+  // Gather the actives for the user's concerns.
+  const actives = [];
+  const seen = new Set();
+  c.forEach(k => (ACTIVES[k] || []).forEach(a => {
+    if (!seen.has(a.name)) { seen.add(a.name); actives.push(a); }
+  }));
+  // Minimal keeps the 2 most relevant actives; More shows all of them.
+  const chosen = mode === "full" ? actives : actives.slice(0, 2);
 
-  // Ordered by importance: cleanse, the targeted treatment(s), moisturise, SPF.
-  // "More options" adds a hydrating toner/essence and an oil cleanse.
-  const list = (mode === "full")
-    ? [cleanse, ...treats, toner, moist, oil, spf]
-    : [cleanse, ...treats, moist, spf];
-
-  const seen = new Set(), out = [];
-  list.filter(Boolean).forEach(p => { if (!seen.has(p.name)) { seen.add(p.name); out.push(p); } });
-  return out;
-}
-
-// Why each *kind* of product is worth using (the "why you need it").
-function purposeFor(p) {
-  const r = p.role.toLowerCase();
-  if (r.includes("sun")) return "The #1 cause of ageing, dark spots and dullness is UV — so daily SPF protects every other product's results. The one to never skip.";
-  if (r.includes("oil")) return "Dissolves sunscreen, makeup and grime water can't — the first half of the K/J double cleanse, so the rest reaches truly clean skin.";
-  if (r.includes("cleanser")) return "Clears oil, sweat and dead skin without stripping, so whatever you put on after can actually absorb and work.";
-  if (r.includes("toner") || r.includes("lotion") || r.includes("essence")) return "A hydration layer that plumps and calms skin — the heart of Korean & Japanese skincare, and what gives that dewy glow.";
-  if (r.includes("serum") || r.includes("ampoule") || r.includes("treatment") || r.includes("spot")) return "The active that actually treats your concern — the hardest-working product here, aimed straight at the problem.";
-  if (r.includes("moistur")) return "Seals in moisture and repairs your skin barrier, so skin stays soft, protected and less reactive.";
-  return "A supportive step that keeps your skin balanced and healthy.";
+  // Order of use: wash → toner → treatment(s) → moisturiser → SPF.
+  const wash = ESSENTIALS[0], toner = ESSENTIALS[1], moist = ESSENTIALS[2], spf = ESSENTIALS[3];
+  return [wash, toner, ...chosen, moist, spf];
 }
 
 // Inner block (re-rendered when a toggle changes).
 function routineInner() {
-  const products = productsFor(currentTier, routineMode);
+  const products = productsFor(routineMode);
   const modeToggle = `
     <div class="routine-cap">How much</div>
-    <div class="tier-toggle" role="group" aria-label="How many products">
-      <button class="tier-btn mode-btn" data-mode="minimal" aria-pressed="${routineMode === 'minimal'}">Just essentials</button>
-      <button class="tier-btn mode-btn" data-mode="full" aria-pressed="${routineMode === 'full'}">More options</button>
+    <div class="tier-toggle" role="group" aria-label="How much">
+      <button class="tier-btn mode-btn" data-mode="minimal" aria-pressed="${routineMode === 'minimal'}">Keep it simple</button>
+      <button class="tier-btn mode-btn" data-mode="full" aria-pressed="${routineMode === 'full'}">Show everything</button>
     </div>`;
-  const tierToggle = `
-    <div class="routine-cap">Budget level</div>
-    <div class="tier-toggle" role="group" aria-label="Price tier">
-      ${TIERS.map(t => `<button class="tier-btn" data-tier="${t}" aria-pressed="${t === currentTier}">${TIER_LABEL[t]} ${TIER_TAG[t]}</button>`).join('')}
-    </div>`;
-  return modeToggle + tierToggle +
+  return modeToggle +
     `<div class="routine-label">✦ Use these</div>` +
     products.map(p => productCard(p)).join('');
 }
@@ -1015,7 +932,7 @@ function routineInner() {
 function buildRoutineCard() {
   return `
     <div class="card-head">
-      <div class="card-eyebrow">🇰🇷 Korea × 🇯🇵 Japan · only</div>
+      <div class="card-eyebrow">Simple · proven ingredients</div>
       <h3 class="card-title">What to use</h3>
     </div>
     <div class="routine-block" id="routine-block">${routineInner()}</div>`;
@@ -1032,23 +949,16 @@ thread.addEventListener('click', e => {
   const btn = e.target.closest('.tier-btn');
   if (!btn) return;
   if (btn.dataset.mode) routineMode = btn.dataset.mode;
-  else if (btn.dataset.tier) currentTier = btn.dataset.tier;
   refreshCard();
 });
 
 function productCard(p) {
-  const flag = p.origin === 'kr'
-    ? `<span class="flag kr">🇰🇷 Korea</span>`
-    : `<span class="flag jp">🇯🇵 Japan</span>`;
   return `
     <div class="prod prod-col">
-      <div class="prod-role">${escapeHtml(p.role)}</div>
-      <div class="prod-name"><span class="brand">${escapeHtml(p.brand)}</span> ${escapeHtml(p.name)}${flag}${ownedMatch(p) ? '<span class="flag owned">✓ you have this</span>' : ''}<span class="price">${TIER_TAG[p.tier]}</span></div>
-      <div class="prod-benefit"><span class="lbl">Does</span> ${escapeHtml(p.note)}</div>
-      <div class="prod-why"><span class="lbl">Why you need it</span> ${purposeFor(p)}</div>
-      <div class="prod-foot">
-        <a class="shop" href="${shopUrl(p)}" target="_blank" rel="noopener noreferrer">Shop ↗</a>
-      </div>
+      <div class="prod-when">🕑 ${escapeHtml(p.when)}</div>
+      <div class="prod-name">${escapeHtml(p.name)}${ownedMatch(p) ? '<span class="flag owned">✓ you have this</span>' : ''}</div>
+      <div class="prod-benefit"><span class="lbl">Does</span> ${escapeHtml(p.does)}</div>
+      <div class="prod-why"><span class="lbl">Why you need it</span> ${escapeHtml(p.why)}</div>
     </div>`;
 }
 
@@ -1071,7 +981,7 @@ function saveRoutine(quiet) {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       name: profile.name, age: profile.age, skin: profile.skin,
-      concerns: profile.concerns, tier: currentTier, mode: routineMode, owned: ownedTokens, saved: Date.now(),
+      concerns: profile.concerns, mode: routineMode, owned: ownedTokens, saved: Date.now(),
     }));
     if (!quiet) toast("Saved to this device ✓");
   } catch (e) { if (!quiet) toast("Couldn't save on this browser"); }
@@ -1088,17 +998,18 @@ function loadSaved() {
 }
 
 function routinePlainText() {
-  const products = productsFor(currentTier, routineMode);
+  const products = productsFor(routineMode);
   const block = p => [
-    `• ${p.brand} ${p.name} (${p.origin === 'kr' ? '🇰🇷 Korea' : '🇯🇵 Japan'}, ${TIER_LABEL[p.tier]})${ownedMatch(p) ? ' — you already have this' : ''}`,
-    `    Does: ${p.note}`,
-    `    Why: ${purposeFor(p)}`,
+    `• ${p.name}${ownedMatch(p) ? ' — you already use this' : ''}`,
+    `    When: ${p.when}`,
+    `    Does: ${p.does}`,
+    `    Why: ${p.why}`,
   ].join("\n");
   return [
-    `Dewy — what to use (${TIER_LABEL[currentTier]}), Korea & Japan only`,
+    `Dewy — what to use`,
     profile.concerns.length ? `For: ${profile.concerns.map(k => CONCERNS[k].label).join(", ")}` : "",
     ``, ...products.map(block),
-    ``, `Tip: start with one product tonight — consistency beats a big shelf.`,
+    ``, `Tip: start with one thing tonight — consistency beats a big shelf.`,
   ].filter(l => l !== null).join("\n");
 }
 
