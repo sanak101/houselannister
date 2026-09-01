@@ -265,6 +265,44 @@
   .flag.kr { color: var(--kr); background: color-mix(in srgb, var(--kr) 15%, transparent); }
   .flag.jp { color: var(--jp); background: color-mix(in srgb, var(--jp) 15%, transparent); }
 
+  /* Price toggle */
+  .tier-toggle {
+    display: flex; gap: 4px; margin: 2px 4px 4px;
+    background: var(--surface-2); border: 1px solid var(--line);
+    border-radius: 12px; padding: 4px;
+  }
+  .tier-btn {
+    flex: 1; border: none; background: transparent; color: var(--ink-soft);
+    font: inherit; font-size: 12.5px; font-weight: 600;
+    padding: 7px 6px; border-radius: 9px; cursor: pointer;
+    transition: background .18s, color .18s;
+  }
+  .tier-btn[aria-pressed="true"] { background: var(--accent); color: var(--user-ink); box-shadow: var(--shadow); }
+  .tier-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .prod-name .price {
+    display: inline-block; font-size: 10px; font-weight: 700;
+    letter-spacing: .4px; vertical-align: middle; margin-left: 6px;
+    color: var(--ink-soft);
+  }
+  .prod-foot { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+  .shop {
+    font-size: 12px; font-weight: 600; color: var(--accent);
+    text-decoration: none; display: inline-flex; align-items: center; gap: 3px;
+  }
+  .shop:hover { text-decoration: underline; }
+  .shop:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+  /* Toast */
+  .toast {
+    position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%) translateY(10px);
+    background: var(--ink); color: var(--app);
+    padding: 9px 16px; border-radius: 22px; font-size: 13.5px; font-weight: 600;
+    box-shadow: var(--shadow); opacity: 0; pointer-events: none;
+    transition: opacity .25s, transform .25s; z-index: 20;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
   /* Composer */
   .composer {
     flex: 0 0 auto;
@@ -335,6 +373,7 @@
   </header>
 
   <div class="thread" id="thread" aria-live="polite"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <div class="composer">
     <div class="chips" id="chips"></div>
@@ -420,13 +459,93 @@ const CONCERNS = {
   },
 };
 
-// Sunscreen is always recommended — the honest non-negotiable.
-const SUNSCREENS = [
-  { brand: "Beauty of Joseon", name: "Relief Sun: Rice + Probiotics SPF50+", origin: "kr", role: "Sunscreen", note: "Light, no white cast — a K-beauty favourite." },
-  { brand: "Bioré (Japan)", name: "UV Aqua Rich Watery Essence SPF50+", origin: "jp", role: "Sunscreen", note: "Weightless, watery — the classic J-beauty SPF." },
-];
+/* Tiered product pool, organised by routine slot. Each product carries a
+   price tier (budget / balanced / splurge) and, where relevant, the concerns
+   it best suits (`for`). The routine picks per slot by the chosen tier,
+   preferring a product that matches one of the user's concerns. All real,
+   well-known Korean & Japanese products. */
+const POOL = {
+  oil: [
+    { tier: "budget",   brand: "Kosé Softymo", name: "Speedy Cleansing Oil", origin: "jp", role: "Oil cleanse (PM)", note: "Melts off SPF & makeup — great value." },
+    { tier: "balanced", brand: "DHC", name: "Deep Cleansing Oil", origin: "jp", role: "Oil cleanse (PM)", note: "The J-beauty classic first cleanse." },
+    { tier: "splurge",  brand: "Shu Uemura", name: "Ultime8 Cleansing Oil", origin: "jp", role: "Oil cleanse (PM)", note: "Luxe first cleanse — silky, thorough." },
+  ],
+  cleanse: [
+    { tier: "budget",   brand: "COSRX", name: "Low pH Good Morning Gel Cleanser", origin: "kr", role: "Cleanser", note: "Soft, low-pH daily rinse." },
+    { tier: "budget",   brand: "COSRX", name: "Salicylic Acid Daily Gentle Cleanser", origin: "kr", role: "Cleanser", note: "BHA keeps pores clear without stripping.", for: ["acne", "oily"] },
+    { tier: "balanced", brand: "Shiseido Senka", name: "Perfect Whip Foam", origin: "jp", role: "Cleanser", note: "Cushiony foam Japan swears by." },
+    { tier: "splurge",  brand: "Sulwhasoo", name: "Gentle Cleansing Foam", origin: "kr", role: "Cleanser", note: "Luxe hanbang cleanse, never tight." },
+  ],
+  toner: [
+    { tier: "budget",   brand: "Hada Labo", name: "Gokujyun Hyaluronic Lotion", origin: "jp", role: "Toner / Lotion", note: "Japan's best-selling layerable hydrator." },
+    { tier: "balanced", brand: "Anua", name: "Heartleaf 77 Soothing Toner", origin: "kr", role: "Toner", note: "Balances oil, calms without stripping.", for: ["oily", "acne"] },
+    { tier: "balanced", brand: "Round Lab", name: "1025 Dokdo Toner", origin: "kr", role: "Toner", note: "Mild, hydrating, fragrance-light.", for: ["sensitivity", "dryness"] },
+    { tier: "splurge",  brand: "SK-II", name: "Facial Treatment Essence (Pitera)", origin: "jp", role: "Essence", note: "Iconic Japanese ferment essence." },
+  ],
+  moisturize: [
+    { tier: "budget",   brand: "Illiyoon", name: "Ceramide Ato Concentrate Cream", origin: "kr", role: "Moisturizer", note: "Ceramides rebuild a dry barrier.", for: ["dryness"] },
+    { tier: "balanced", brand: "COSRX", name: "Advanced Snail 92 All-in-One Cream", origin: "kr", role: "Moisturizer", note: "Dewy, plumping daily cream." },
+    { tier: "balanced", brand: "Curél (Kao)", name: "Intensive Moisture Cream", origin: "jp", role: "Moisturizer", note: "Ceramide care for sensitive skin.", for: ["sensitivity"] },
+    { tier: "splurge",  brand: "Sulwhasoo", name: "Concentrated Ginseng Renewing Cream", origin: "kr", role: "Moisturizer", note: "Luxury Korean ginseng cream." },
+  ],
+  spf: [
+    { tier: "budget",   brand: "Bioré", name: "UV Aqua Rich Watery Essence SPF50+", origin: "jp", role: "Sunscreen", note: "Weightless, watery — the J-beauty classic." },
+    { tier: "balanced", brand: "Beauty of Joseon", name: "Relief Sun: Rice + Probiotics SPF50+", origin: "kr", role: "Sunscreen", note: "Light, no white cast — a K-beauty favourite." },
+    { tier: "splurge",  brand: "Shiseido Anessa", name: "Perfect UV Sunscreen Milk SPF50+", origin: "jp", role: "Sunscreen", note: "Premium, sweat-proof gold standard." },
+  ],
+  // Treatment / serum options keyed by concern.
+  treat: {
+    acne:         [{ tier: "budget", brand: "Rohto Melano CC", name: "Vitamin C Essence", origin: "jp", role: "Serum", note: "Fades post-acne marks." },
+                   { tier: "balanced", brand: "Some By Mi", name: "AHA-BHA-PHA 30 Days Miracle Serum", origin: "kr", role: "Serum", note: "Clears and smooths breakout-prone skin." }],
+    aging:        [{ tier: "budget", brand: "Some By Mi", name: "Retinol Intense Advanced Serum", origin: "kr", role: "Serum", note: "Accessible retinol for early lines." },
+                   { tier: "balanced", brand: "Beauty of Joseon", name: "Revive Serum: Ginseng + Retinal", origin: "kr", role: "Serum", note: "Gentle retinal, barrier-friendly." },
+                   { tier: "splurge", brand: "Sulwhasoo", name: "First Care Activating Serum", origin: "kr", role: "Serum", note: "Hanbang firming treatment." }],
+    dryness:      [{ tier: "budget", brand: "COSRX", name: "Advanced Snail 96 Mucin Essence", origin: "kr", role: "Essence", note: "Snail mucin — deep, lasting hydration." },
+                   { tier: "splurge", brand: "SK-II", name: "Facial Treatment Essence (Pitera)", origin: "jp", role: "Essence", note: "Luxe ferment for supple skin." }],
+    oily:         [{ tier: "budget", brand: "COSRX", name: "Niacinamide 15 Serum", origin: "kr", role: "Serum", note: "Regulates oil, refines the look of pores." }],
+    pigmentation: [{ tier: "budget", brand: "Rohto Melano CC", name: "Vitamin C Brightening Essence", origin: "jp", role: "Serum", note: "The J-beauty cult pick for dark spots." },
+                   { tier: "balanced", brand: "Beauty of Joseon", name: "Glow Deep Serum: Rice + Alpha Arbutin", origin: "kr", role: "Serum", note: "Brightens and evens tone." },
+                   { tier: "splurge", brand: "SK-II", name: "GenOptics Aura Essence", origin: "jp", role: "Serum", note: "Premium spot-brightening serum." }],
+    sensitivity:  [{ tier: "budget", brand: "Purito", name: "Centella Green Level Buffet Serum", origin: "kr", role: "Serum", note: "Affordable cica calm." },
+                   { tier: "balanced", brand: "SKIN1004", name: "Madagascar Centella Ampoule", origin: "kr", role: "Ampoule", note: "Cica calms redness and irritation." }],
+    dullness:     [{ tier: "budget", brand: "Kikumasamune", name: "Sake Skin Lotion", origin: "jp", role: "Lotion", note: "Rice/sake ferment — glassy glow, great value." },
+                   { tier: "balanced", brand: "Beauty of Joseon", name: "Glow Deep Serum: Rice + Alpha Arbutin", origin: "kr", role: "Serum", note: "Rice extract for radiance." },
+                   { tier: "splurge", brand: "SK-II", name: "Facial Treatment Essence (Pitera)", origin: "jp", role: "Essence", note: "Iconic radiance-boosting essence." }],
+  },
+};
 
-const CLEANSE_OIL = { brand: "DHC (Japan)", name: "Deep Cleansing Oil", origin: "jp", role: "Oil cleanse (PM)", note: "Melts off sunscreen & makeup — step 1 of the double cleanse." };
+const TIERS = ["budget", "balanced", "splurge"];
+const TIER_LABEL = { budget: "Budget", balanced: "Balanced", splurge: "Splurge" };
+const TIER_TAG = { budget: "£", balanced: "££", splurge: "£££" };
+
+// Pick the product from a list closest to the desired tier, preferring a
+// concern match when one exists at any tier.
+function pickByTier(list, tier, concerns) {
+  if (!list || !list.length) return null;
+  const matched = concerns
+    ? list.filter(p => p.for && p.for.some(c => concerns.includes(c)))
+    : [];
+  const pool = matched.length ? matched : list;
+  const order = tier === "budget" ? ["budget", "balanced", "splurge"]
+              : tier === "splurge" ? ["splurge", "balanced", "budget"]
+              : ["balanced", "budget", "splurge"];
+  for (const t of order) { const hit = pool.find(p => p.tier === t); if (hit) return hit; }
+  return pool[0];
+}
+
+function pickTreatments(concerns, tier) {
+  const out = [];
+  const seen = new Set();
+  for (const k of concerns.slice(0, 2)) {
+    const p = pickByTier(POOL.treat[k], tier, null);
+    if (p && !seen.has(p.name)) { seen.add(p.name); out.push(p); }
+  }
+  return out;
+}
+
+function shopUrl(p) {
+  return "https://www.google.com/search?tbm=shop&q=" + encodeURIComponent(p.brand + " " + p.name);
+}
 
 function ageNote(age) {
   if (age < 18) return "At your age the best move is genuinely simple: gentle cleanser, light lotion, and daily sunscreen. Skip harsh actives — your skin doesn't need them yet. ✨";
@@ -510,11 +629,36 @@ function setInput(enabled, placeholder) {
 
 async function start() {
   setInput(false);
+  const saved = loadSaved();
+  if (saved) {
+    await botSay(`Welcome back, <b>${escapeHtml(saved.name)}</b>! 👋 I remembered your routine on this device.`);
+    setChips([
+      chip("View my routine", () => resumeSaved(saved), 'go'),
+      chip("Start fresh", () => beginIntake(), 'ghost'),
+    ]);
+    return;
+  }
+  await beginIntake();
+}
+
+async function beginIntake() {
+  clearChips();
   await botSay("Hi there! 👋 I'm <b>Dewy</b> — your Korean &amp; Japanese skincare guide.");
   await botSay("I'll ask a few quick things, then build you a real K-beauty × J-beauty routine. Nothing pushy, promise — just what genuinely works. 🌿");
   await botSay("First — what should I call you?");
   setInput(true, "Your name…");
   stage = "name";
+}
+
+async function resumeSaved(saved) {
+  clearChips();
+  profile.name = saved.name;
+  profile.age = saved.age || 0;
+  profile.skin = saved.skin || "";
+  profile.concerns = (saved.concerns || []).filter(k => CONCERNS[k]);
+  currentTier = TIERS.includes(saved.tier) ? saved.tier : "balanced";
+  selected = new Set(profile.concerns);
+  await deliver(true);
 }
 
 async function handle(text) {
@@ -576,14 +720,18 @@ function toggleConcern(k, btn) {
   renderConcernChips();
 }
 
-async function deliver() {
-  if (selected.size === 0) selected.add("dryness"); // gentle, universal default
-  profile.concerns = [...selected];
-  addUser("Concerns: " + profile.concerns.map(k => CONCERNS[k].label).join(", "));
+async function deliver(resumed) {
+  if (!resumed) {
+    if (selected.size === 0) selected.add("dryness"); // gentle, universal default
+    profile.concerns = [...selected];
+    addUser("Concerns: " + profile.concerns.map(k => CONCERNS[k].label).join(", "));
+  }
   clearChips();
   setInput(false);
 
-  await botSay(`Perfect, <b>${escapeHtml(profile.name)}</b> — here's what I'd genuinely recommend. 👇`);
+  await botSay(resumed
+    ? `Here's your saved routine, <b>${escapeHtml(profile.name)}</b>. 👇`
+    : `Perfect, <b>${escapeHtml(profile.name)}</b> — here's what I'd genuinely recommend. 👇`);
   await botSay(ageNote(profile.age));
 
   for (const k of profile.concerns) {
@@ -597,48 +745,60 @@ async function deliver() {
 
   await botSay("A gentle reminder — skincare helps, but it's <b>not a verdict on your worth</b>, and it's not magic. If anything's painful, spreading, or worrying you, please see a dermatologist. That's the real pro move. 🩺", { disclaimer: true });
 
-  setChips([chip("Start over", () => location.reload(), 'ghost')]);
+  endChips();
   setInput(false);
   stage = "done";
 }
 
+let currentTier = "balanced";
+
+// Build the AM/PM product lists for a given price tier.
+function routineFor(tier) {
+  const c = profile.concerns;
+  const cleanse = pickByTier(POOL.cleanse, tier, c);
+  const toner = pickByTier(POOL.toner, tier, c);
+  const moist = pickByTier(POOL.moisturize, tier, c);
+  const spf = pickByTier(POOL.spf, tier, c);
+  const oil = pickByTier(POOL.oil, tier, c);
+  const treats = pickTreatments(c, tier);
+
+  const am = [cleanse, toner, ...treats, moist, spf].filter(Boolean);
+  const pm = [oil, cleanse, toner, ...treats, moist].filter(Boolean);
+  return { am, pm };
+}
+
+// The inner routine block only (re-rendered when the tier toggle changes).
+function routineInner(tier) {
+  const { am, pm } = routineFor(tier);
+  const toggle = `
+    <div class="tier-toggle" role="group" aria-label="Price tier">
+      ${TIERS.map(t => `<button class="tier-btn" data-tier="${t}" aria-pressed="${t === tier}">${TIER_LABEL[t]} ${TIER_TAG[t]}</button>`).join('')}
+    </div>`;
+  return toggle +
+    `<div class="routine-label">☀️ Morning</div>` +
+    am.map((p, i) => prodRow(i + 1, p)).join('') +
+    `<div class="routine-label">🌙 Evening</div>` +
+    pm.map((p, i) => prodRow(i + 1, p)).join('');
+}
+
 function buildRoutineCard() {
-  // Gather concern products, dedupe by name, cap for readability.
-  const seen = new Set();
-  const picks = [];
-  profile.concerns.forEach(k => CONCERNS[k].products.forEach(p => {
-    if (!seen.has(p.name)) { seen.add(p.name); picks.push(p); }
-  }));
-  // Always include one sunscreen + (for PM) an oil cleanser.
-  const spf = SUNSCREENS[profile.concerns.length % 2];
-
-  const am = [];
-  am.push(prodRow(am.length + 1, picks.find(p => /Cleanser/.test(p.role)) || { brand: "Senka / COSRX", name: "Gentle Low-pH Cleanser", origin: "kr", role: "Cleanser", note: "Soft morning rinse." }));
-  const hydrator = picks.find(p => /Toner|Lotion|Essence|Ampoule/.test(p.role));
-  if (hydrator) am.push(prodRow(am.length + 1, hydrator));
-  const treat = picks.find(p => /Serum|Treatment/.test(p.role));
-  if (treat) am.push(prodRow(am.length + 1, treat));
-  const moist = picks.find(p => /Moisturizer/.test(p.role)) || { brand: "Illiyoon", name: "Ceramide Ato Lotion", origin: "kr", role: "Moisturizer", note: "Seals in the layers above." };
-  am.push(prodRow(am.length + 1, moist));
-  am.push(prodRow(am.length + 1, spf));
-
-  // PM = double cleanse + the treatments, minus SPF.
-  const pmPicks = picks.filter(p => !/Sunscreen/.test(p.role));
-  const pm = [prodRow(1, CLEANSE_OIL)];
-  pmPicks.forEach((p, i) => pm.push(prodRow(i + 2, p)));
-
   return `
     <div class="card-head">
       <div class="card-eyebrow">🇰🇷 Korea × 🇯🇵 Japan</div>
       <h3 class="card-title">Your dewy routine</h3>
     </div>
-    <div class="routine-block">
-      <div class="routine-label">☀️ Morning</div>
-      ${am.join('')}
-      <div class="routine-label">🌙 Evening</div>
-      ${pm.join('')}
-    </div>`;
+    <div class="routine-block" id="routine-block">${routineInner(currentTier)}</div>`;
 }
+
+// Delegate tier-toggle clicks (the card is re-inserted, so bind on the thread).
+thread.addEventListener('click', e => {
+  const btn = e.target.closest('.tier-btn');
+  if (!btn) return;
+  currentTier = btn.dataset.tier;
+  const block = document.getElementById('routine-block');
+  if (block) block.innerHTML = routineInner(currentTier);
+  if (loadSaved()) saveRoutine(true); // keep saved tier in sync only if already saved
+});
 
 function prodRow(step, p) {
   const flag = p.origin === 'kr'
@@ -649,13 +809,80 @@ function prodRow(step, p) {
       <div class="prod-step">${step}</div>
       <div class="prod-body">
         <div class="prod-role">${escapeHtml(p.role)}</div>
-        <div class="prod-name"><span class="brand">${escapeHtml(p.brand)}</span> ${escapeHtml(p.name)}${flag}</div>
+        <div class="prod-name"><span class="brand">${escapeHtml(p.brand)}</span> ${escapeHtml(p.name)}${flag}<span class="price">${TIER_TAG[p.tier]}</span></div>
         <div class="prod-note">${escapeHtml(p.note)}</div>
+        <div class="prod-foot">
+          <a class="shop" href="${shopUrl(p)}" target="_blank" rel="noopener noreferrer">Shop ↗</a>
+        </div>
       </div>
     </div>`;
 }
 
 // ---- utilities ---------------------------------------------------------
+
+// ---- save / copy (per-viewer, private to this browser) -----------------
+
+const SAVE_KEY = "dewy.routine.v1";
+const toastEl = document.getElementById('toast');
+let toastTimer = null;
+
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+}
+
+function saveRoutine(quiet) {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      name: profile.name, age: profile.age, skin: profile.skin,
+      concerns: profile.concerns, tier: currentTier, saved: Date.now(),
+    }));
+    if (!quiet) toast("Saved to this device ✓");
+  } catch (e) { if (!quiet) toast("Couldn't save on this browser"); }
+}
+
+function loadSaved() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    if (d && d.name && Array.isArray(d.concerns) && d.concerns.length) return d;
+  } catch (e) {}
+  return null;
+}
+
+function routinePlainText() {
+  const { am, pm } = routineFor(currentTier);
+  const line = p => `  • [${p.role}] ${p.brand} ${p.name} (${p.origin === 'kr' ? 'Korea' : 'Japan'}, ${TIER_LABEL[p.tier]})`;
+  return [
+    `Dewy — my ${TIER_LABEL[currentTier]} K-beauty × J-beauty routine`,
+    profile.concerns.length ? `Concerns: ${profile.concerns.map(k => CONCERNS[k].label).join(", ")}` : "",
+    ``, `☀️ Morning`, ...am.map(line),
+    ``, `🌙 Evening`, ...pm.map(line),
+    ``, `Tip: start with one step tonight — consistency beats a big shelf.`,
+  ].filter(l => l !== null).join("\n");
+}
+
+async function copyRoutine() {
+  const text = routinePlainText();
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("Routine copied ✓");
+  } catch (e) {
+    toast("Copy not allowed here");
+  }
+}
+
+function endChips() {
+  const saved = loadSaved();
+  setChips([
+    chip("💾 Save routine", () => saveRoutine(false), saved ? 'ghost' : ''),
+    chip("📋 Copy", () => copyRoutine(), 'ghost'),
+    chip("Start over", () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} location.reload(); }, 'ghost'),
+  ]);
+}
 
 function chip(label, onClick, cls) { return { label, onClick, cls }; }
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
