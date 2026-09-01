@@ -264,6 +264,13 @@
   }
   .flag.kr { color: var(--kr); background: color-mix(in srgb, var(--kr) 15%, transparent); }
   .flag.jp { color: var(--jp); background: color-mix(in srgb, var(--jp) 15%, transparent); }
+  .flag.owned { color: var(--accent); background: var(--accent-soft); }
+
+  .routine-cap {
+    font-size: 10.5px; letter-spacing: 1px; text-transform: uppercase;
+    color: var(--ink-soft); font-weight: 700; margin: 12px 6px 4px;
+  }
+  .routine-cap:first-child { margin-top: 4px; }
 
   /* Price toggle */
   .tier-toggle {
@@ -690,6 +697,8 @@ async function resumeSaved(saved) {
   profile.skin = saved.skin || "";
   profile.concerns = (saved.concerns || []).filter(k => CONCERNS[k]);
   currentTier = TIERS.includes(saved.tier) ? saved.tier : "balanced";
+  routineMode = (saved.mode === "full" || saved.mode === "minimal") ? saved.mode : "minimal";
+  ownedTokens = Array.isArray(saved.owned) ? saved.owned : [];
   selected = new Set(profile.concerns);
   await deliver(true);
 }
@@ -734,10 +743,89 @@ async function handle(text) {
       await botSay("Tell me what's bugging you — acne, dryness, dark spots, redness, dullness, oiliness, or fine lines. Or just tap below. 🙂");
     }
     setInput(true, "Say your concerns…");
+  } else if (stage === "followup") {
+    addUser(text);
+    const t = text.toLowerCase();
+
+    // Routine length
+    if (/\b(minimal|simpler|simplify|fewer|less|shorter|too many|too much|barebones|bare minimum)\b/.test(t)) {
+      routineMode = "minimal"; refreshCard();
+      await botSay("Trimmed to the essentials — cleanse, one treatment, moisturise, and SPF. Minimal but effective. 🌿");
+      return followupDone();
+    }
+    if (/\b(full|fuller|more steps|complete|detailed|longer|the works|10 step|ten step|layer|layering)\b/.test(t)) {
+      routineMode = "full"; refreshCard();
+      await botSay("Switched to the fuller K-beauty layering — updated above. ✨");
+      return followupDone();
+    }
+    // Budget tier
+    if (/\b(budget|cheap|cheaper|affordable|drugstore|save money)\b/.test(t)) {
+      currentTier = "budget"; refreshCard();
+      await botSay("Swapped to budget-friendly picks — updated above. 💧");
+      return followupDone();
+    }
+    if (/\b(splurge|luxury|luxurious|premium|high[- ]?end|expensive|treat myself)\b/.test(t)) {
+      currentTier = "splurge"; refreshCard();
+      await botSay("Bumped to the splurge tier — updated above. ✨");
+      return followupDone();
+    }
+    // Non-K/J brands → politely stay in lane
+    if (/\b(cerave|the ordinary|la roche|roche-posay|neutrogena|paula'?s choice|drunk elephant|clinique|olay|western|american|european|the inkey)\b/.test(t)) {
+      await botSay("I only recommend <b>Korean &amp; Japanese</b> skincare — that's my whole focus. 🇰🇷🇯🇵 Tell me the concern and I'll match a K or J product to it.");
+      return followupDone();
+    }
+    // What they already use → mark it, don't double up
+    if (mentionsOwned(text)) {
+      addOwned(text); refreshCard();
+      const hit = ownedTokens.length;
+      await botSay(hit
+        ? "Nice — I marked what you already have (see ✓ above) so you're not doubling up. Keep using it; the rest just fills the gaps. 🙌"
+        : "Got it — I'll keep that in mind and won't pile on extras. Tell me the brand and product and I'll slot it in. 🙌");
+      return followupDone();
+    }
+    // New concern(s)
+    const found = matchConcerns(text).filter(k => !profile.concerns.includes(k));
+    if (found.length) {
+      profile.concerns.push(...found);
+      selected = new Set(profile.concerns);
+      refreshCard();
+      await botSay(`Added <b>${found.map(k => CONCERNS[k].label).join(", ")}</b> — updated your routine above. ${CONCERNS[found[0]].why}`);
+      return followupDone();
+    }
+    // Fallback
+    await botSay("I've got you — tell me a <b>concern</b> (acne, dryness, dark spots, redness, dullness, oiliness, fine lines), or <b>what you already use</b>, and I'll adjust. I stick to <b>K &amp; J</b> products only. 🌿");
+    return followupDone();
   }
 }
 
+function followupDone() {
+  followupChips();
+  setInput(true, "Add a concern, or what you use…");
+}
+
 // ---- natural-language parsing (for typed or spoken answers) ------------
+
+// Products the user already owns (matched loosely against the K/J catalog).
+let ownedTokens = [];
+const OWNED_STOP = new Set(["with","and","the","for","skin","face","cream","from","your","also","some","that","this","have","using","already","currently","every","night","morning","been","only","just","them","they","really","serum","lotion","toner","essence","ampoule","moisturizer","moisturiser","sunscreen","cleanser"]);
+function addOwned(text) {
+  text.toLowerCase().split(/[^a-z0-9]+/).forEach(w => {
+    if (w.length > 3 && !OWNED_STOP.has(w) && !ownedTokens.includes(w)) ownedTokens.push(w);
+  });
+}
+function mentionsOwned(text) {
+  return /\b(i (already )?(use|have|own|got)|currently using|i'?m using|im using|using the|got the|on my shelf|in my routine)\b/i.test(text);
+}
+function ownedMatch(p) {
+  if (!ownedTokens.length) return false;
+  const brandTokens = p.brand.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 2);
+  const nameTokens = p.name.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 3);
+  const brandHit = brandTokens.some(b => ownedTokens.includes(b));
+  const nameHit = nameTokens.some(n => ownedTokens.includes(n));
+  return brandHit && nameHit;
+}
+
+// ---- concern / skin parsing (unchanged below) --------------------------
 
 const SKIN_WORDS = {
   oily: ["oily", "oil", "greasy", "shiny"],
@@ -840,19 +928,31 @@ async function deliver(resumed) {
   await botSay(buildRoutineCard(), { card: true });
 
   const first = CONCERNS[profile.concerns[0]];
-  await botSay(`Honest take: you don't need a shelf full of products — just a few right ones, used consistently. ${first.why} The hardest part is starting, so pick <b>one</b> step and do it tonight. Future-you will thank you. 💪`);
+  await botSay(`Kept it <b>minimal</b> on purpose — a few right products beat a shelf you won't keep up with. ${first.why} Start with <b>one</b> step tonight. Everything here is <b>Korean or Japanese</b> — that's all I recommend. 💪`);
 
   await botSay("A gentle reminder — skincare helps, but it's <b>not a verdict on your worth</b>, and it's not magic. If anything's painful, spreading, or worrying you, please see a dermatologist. That's the real pro move. 🩺", { disclaimer: true });
 
-  endChips();
-  setInput(false);
-  stage = "done";
+  stage = "followup";
+  followupChips();
+  await botSay("Want to tweak it? Tell me <b>another concern</b>, or <b>what you already use</b> and I'll work around it. You can also switch <b>Minimal/Full</b> or the budget up top. 🌿");
+  setInput(true, "Add a concern, or what you use…");
+}
+
+function followupChips() {
+  setChips([
+    chip(routineMode === "minimal" ? "Show full routine" : "Make it minimal",
+      () => { routineMode = routineMode === "minimal" ? "full" : "minimal"; refreshCard(); followupChips(); }, ''),
+    chip("💾 Save", () => saveRoutine(false), 'ghost'),
+    chip("📋 Copy", () => copyRoutine(), 'ghost'),
+    chip("Start over", () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} location.reload(); }, 'ghost'),
+  ]);
 }
 
 let currentTier = "balanced";
+let routineMode = "minimal";   // start minimal — essentials only
 
-// Build the AM/PM product lists for a given price tier.
-function routineFor(tier) {
+// Build the AM/PM product lists for the given price tier + length.
+function routineFor(tier, mode) {
   const c = profile.concerns;
   const cleanse = pickByTier(POOL.cleanse, tier, c);
   const toner = pickByTier(POOL.toner, tier, c);
@@ -861,19 +961,34 @@ function routineFor(tier) {
   const oil = pickByTier(POOL.oil, tier, c);
   const treats = pickTreatments(c, tier);
 
+  if (mode === "minimal") {
+    // Essentials only: cleanse, your targeted treatment(s), moisturise, SPF.
+    // No separate hydrating toner layer, no PM oil cleanse — that's Full.
+    const am = [cleanse, ...treats, moist, spf].filter(Boolean);
+    const pm = [cleanse, ...treats, moist].filter(Boolean);
+    return { am, pm };
+  }
+  // Full K-beauty layering: adds a hydrating toner/essence and a PM double cleanse.
   const am = [cleanse, toner, ...treats, moist, spf].filter(Boolean);
   const pm = [oil, cleanse, toner, ...treats, moist].filter(Boolean);
   return { am, pm };
 }
 
-// The inner routine block only (re-rendered when the tier toggle changes).
-function routineInner(tier) {
-  const { am, pm } = routineFor(tier);
-  const toggle = `
-    <div class="tier-toggle" role="group" aria-label="Price tier">
-      ${TIERS.map(t => `<button class="tier-btn" data-tier="${t}" aria-pressed="${t === tier}">${TIER_LABEL[t]} ${TIER_TAG[t]}</button>`).join('')}
+// The inner routine block only (re-rendered when a toggle changes).
+function routineInner() {
+  const { am, pm } = routineFor(currentTier, routineMode);
+  const modeToggle = `
+    <div class="routine-cap">Routine length</div>
+    <div class="tier-toggle" role="group" aria-label="Routine length">
+      <button class="tier-btn mode-btn" data-mode="minimal" aria-pressed="${routineMode === 'minimal'}">Minimal</button>
+      <button class="tier-btn mode-btn" data-mode="full" aria-pressed="${routineMode === 'full'}">Full</button>
     </div>`;
-  return toggle +
+  const tierToggle = `
+    <div class="routine-cap">Budget level</div>
+    <div class="tier-toggle" role="group" aria-label="Price tier">
+      ${TIERS.map(t => `<button class="tier-btn" data-tier="${t}" aria-pressed="${t === currentTier}">${TIER_LABEL[t]} ${TIER_TAG[t]}</button>`).join('')}
+    </div>`;
+  return modeToggle + tierToggle +
     `<div class="routine-label">☀️ Morning</div>` +
     am.map((p, i) => prodRow(i + 1, p)).join('') +
     `<div class="routine-label">🌙 Evening</div>` +
@@ -883,20 +998,25 @@ function routineInner(tier) {
 function buildRoutineCard() {
   return `
     <div class="card-head">
-      <div class="card-eyebrow">🇰🇷 Korea × 🇯🇵 Japan</div>
+      <div class="card-eyebrow">🇰🇷 Korea × 🇯🇵 Japan · only</div>
       <h3 class="card-title">Your dewy routine</h3>
     </div>
-    <div class="routine-block" id="routine-block">${routineInner(currentTier)}</div>`;
+    <div class="routine-block" id="routine-block">${routineInner()}</div>`;
 }
 
-// Delegate tier-toggle clicks (the card is re-inserted, so bind on the thread).
+function refreshCard() {
+  const block = document.getElementById('routine-block');
+  if (block) block.innerHTML = routineInner();
+  if (loadSaved()) saveRoutine(true);
+}
+
+// Delegate toggle clicks (the card is re-inserted, so bind on the thread).
 thread.addEventListener('click', e => {
   const btn = e.target.closest('.tier-btn');
   if (!btn) return;
-  currentTier = btn.dataset.tier;
-  const block = document.getElementById('routine-block');
-  if (block) block.innerHTML = routineInner(currentTier);
-  if (loadSaved()) saveRoutine(true); // keep saved tier in sync only if already saved
+  if (btn.dataset.mode) routineMode = btn.dataset.mode;
+  else if (btn.dataset.tier) currentTier = btn.dataset.tier;
+  refreshCard();
 });
 
 function prodRow(step, p) {
@@ -908,7 +1028,7 @@ function prodRow(step, p) {
       <div class="prod-step">${step}</div>
       <div class="prod-body">
         <div class="prod-role">${escapeHtml(p.role)}</div>
-        <div class="prod-name"><span class="brand">${escapeHtml(p.brand)}</span> ${escapeHtml(p.name)}${flag}<span class="price">${TIER_TAG[p.tier]}</span></div>
+        <div class="prod-name"><span class="brand">${escapeHtml(p.brand)}</span> ${escapeHtml(p.name)}${flag}${ownedMatch(p) ? '<span class="flag owned">✓ you have this</span>' : ''}<span class="price">${TIER_TAG[p.tier]}</span></div>
         <div class="prod-note">${escapeHtml(p.note)}</div>
         <div class="prod-foot">
           <a class="shop" href="${shopUrl(p)}" target="_blank" rel="noopener noreferrer">Shop ↗</a>
@@ -936,7 +1056,7 @@ function saveRoutine(quiet) {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       name: profile.name, age: profile.age, skin: profile.skin,
-      concerns: profile.concerns, tier: currentTier, saved: Date.now(),
+      concerns: profile.concerns, tier: currentTier, mode: routineMode, owned: ownedTokens, saved: Date.now(),
     }));
     if (!quiet) toast("Saved to this device ✓");
   } catch (e) { if (!quiet) toast("Couldn't save on this browser"); }
@@ -953,10 +1073,10 @@ function loadSaved() {
 }
 
 function routinePlainText() {
-  const { am, pm } = routineFor(currentTier);
-  const line = p => `  • [${p.role}] ${p.brand} ${p.name} (${p.origin === 'kr' ? 'Korea' : 'Japan'}, ${TIER_LABEL[p.tier]})`;
+  const { am, pm } = routineFor(currentTier, routineMode);
+  const line = p => `  • [${p.role}] ${p.brand} ${p.name} (${p.origin === 'kr' ? 'Korea' : 'Japan'}, ${TIER_LABEL[p.tier]})${ownedMatch(p) ? ' — you already have this' : ''}`;
   return [
-    `Dewy — my ${TIER_LABEL[currentTier]} K-beauty × J-beauty routine`,
+    `Dewy — my ${routineMode === 'minimal' ? 'minimal' : 'full'} ${TIER_LABEL[currentTier]} K-beauty × J-beauty routine`,
     profile.concerns.length ? `Concerns: ${profile.concerns.map(k => CONCERNS[k].label).join(", ")}` : "",
     ``, `☀️ Morning`, ...am.map(line),
     ``, `🌙 Evening`, ...pm.map(line),

@@ -20,6 +20,19 @@ python3 skincare_advisor.py
 
 No dependencies — just Python 3.8+ and the standard library.
 
+## Conversation & routine behaviour (web app)
+
+- **Minimal by default** — the routine starts as essentials only (cleanse →
+  targeted treatment → moisturise → SPF). A **Minimal / Full** toggle expands
+  it to full K-beauty layering (hydrating toner/essence + PM double cleanse).
+- **Keeps talking after the routine** — the chat stays open. You can add a
+  concern ("I also have dark spots"), say what you already own ("I already use
+  COSRX snail mucin" → it's marked ✓ so you don't double up), or ask for a
+  budget/splurge or minimal/full change, all in plain language, and the routine
+  updates live.
+- **Korean & Japanese only** — every recommendation is a K- or J-beauty
+  product. Ask for a non-K/J brand and it politely stays in its lane.
+
 ## Products it suggests
 
 Real, well-known K-beauty and J-beauty products, mapped to concerns — e.g.
